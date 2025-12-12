@@ -24,6 +24,7 @@ interface AIChatBoxProps {
     isRecording: boolean;
     error: string | null;
   };
+  volumeRef?: React.MutableRefObject<number>;
 }
 
 const QUICK_PROMPTS = [
@@ -44,7 +45,8 @@ export function AIChatBox({
   boardContext,
   isLiveMode,
   onToggleLiveMode,
-  liveStatus
+  liveStatus,
+  volumeRef
 }: AIChatBoxProps) {
   const { t } = useTranslation();
   const [input, setInput] = useState('');
@@ -125,6 +127,7 @@ export function AIChatBox({
                         isRecording={liveStatus.isRecording}
                         error={liveStatus.error}
                         onDisconnect={onToggleLiveMode}
+                        volumeRef={volumeRef!} 
                     />
                 </div>
             ) : (
@@ -215,3 +218,4 @@ export function AIChatBox({
     </div>
   );
 }
+

@@ -85,6 +85,12 @@ export function ChessGame({ config, onBackToMenu, onNewGame, onResignComplete }:
   const [showAPIKeyModal, setShowAPIKeyModal] = useState(false);
   const [isLiveMode, setIsLiveMode] = useState(false);
 
+  // Volume ref for visualizer (avoids re-renders)
+  const volumeRef = useRef<number>(0);
+  const handleVolumeChange = useCallback((level: number) => {
+    volumeRef.current = level;
+  }, []);
+
   // Live API Hook
   const liveGemini = useLiveGemini({
     apiKey: geminiApiKey,
@@ -99,20 +105,16 @@ export function ChessGame({ config, onBackToMenu, onNewGame, onResignComplete }:
             addHighlight(args.square as string, args.color as string);
         } else if (name === 'clearAnnotations') {
             clearAnnotations();
+        } else if (name === 'movePiece') {
+            // makeChessMove logic if approved
         }
     },
     systemInstruction: SYSTEM_PROMPT,
-    tools: toolDeclarations as unknown as Record<string, unknown>[]
+    tools: toolDeclarations as any,
+    onVolumeChange: handleVolumeChange
   });
 
-  // Effect to toggle connection
-  useEffect(() => {
-    if (isLiveMode && !liveGemini.isConnected && !liveGemini.error) {
-        liveGemini.connect();
-    } else if (!isLiveMode && liveGemini.isConnected) {
-        liveGemini.disconnect();
-    }
-  }, [isLiveMode, liveGemini]);
+
 
   const toggleLiveMode = useCallback(() => {
       setIsLiveMode(prev => !prev);
@@ -169,10 +171,47 @@ export function ChessGame({ config, onBackToMenu, onNewGame, onResignComplete }:
     onTimeExpired: handleTimeExpired,
   });
   
-  const { fen, turn, isGameOver, status, lastMove, moveHistory, winner, endReason } = gameState;
+  const { fen, pgn, turn, isGameOver, status, lastMove, moveHistory, winner, endReason } = gameState;
   const previousFenRef = useRef<string>(fen);
   
   const isHumanTurn = !isAiMode || turn === humanColor;
+
+  // Keep AI updated with board state changes in Live Mode
+  useEffect(() => {
+    if (isLiveMode && liveGemini.isConnected) {
+        // Clear previous analysis arrows/highlights when board state changes
+        clearAnnotations();
+        // Log the board state
+        console.log('Board State:', fen);
+
+        const lastMoveColor = turn === 'w' ? 'Black' : 'White';
+        const lastMoveString = lastMove ? `${lastMove.from}${lastMove.to}` : 'None';
+        
+        let contextMessage = '';
+        
+        if (turn === humanColor) {
+             // User's turn - Explicit analysis request
+             contextMessage = `SYSTEM_UPDATE: Opponent (${lastMoveColor}) moved ${lastMoveString}. Current FEN: ${fen}. Current PGN: ${pgn}. 
+             Please ANALYZE the opponent's move (explain threats/intent) and suggest the best counter-moves for ${turn === 'w' ? 'White' : 'Black'}.`;
+             console.log('Sending Live Context Update:', contextMessage);
+             liveGemini.sendText(contextMessage);
+            }
+        // else {
+        //      // AI's turn (after user moved) - Just state update
+        //      // We tell it explicitly NOT to respond to prevent self-analysis
+        //      contextMessage = `SYSTEM_UPDATE: User (${lastMoveColor}) moved ${lastMoveString}. Current FEN: ${fen}. Current PGN: ${pgn}. The engine is calculating. DO NOT RESPONSE.`;
+        // }
+    }
+  }, [fen, pgn, turn, isLiveMode, liveGemini.isConnected, liveGemini.sendText, humanColor, lastMove, clearAnnotations]);
+
+  // Effect to toggle connection
+  useEffect(() => {
+    if (isLiveMode && !liveGemini.isConnected && !liveGemini.isRecording && !liveGemini.error) {
+        liveGemini.connect();
+    } else if (!isLiveMode && liveGemini.isConnected) {
+        liveGemini.disconnect();
+    }
+  }, [isLiveMode, liveGemini]);
   
   // Responsive board size - fills available height
   const [boardSize, setBoardSize] = useState(520);
@@ -593,6 +632,7 @@ export function ChessGame({ config, onBackToMenu, onNewGame, onResignComplete }:
             }}
             isLiveMode={isLiveMode}
             onToggleLiveMode={toggleLiveMode}
+            volumeRef={volumeRef}
             liveStatus={{
                 isConnected: liveGemini.isConnected,
                 isRecording: liveGemini.isRecording,

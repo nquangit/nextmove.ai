@@ -1,6 +1,7 @@
 'use client';
 
-import { Mic, MicOff, Wifi, WifiOff, Volume2 } from 'lucide-react';
+import { useEffect, useRef } from 'react';
+import { MicOff, Wifi, WifiOff } from 'lucide-react';
 import { useTranslation } from '../contexts/LanguageContext';
 
 interface LiveVisualizerProps {
@@ -8,15 +9,92 @@ interface LiveVisualizerProps {
   isRecording: boolean;
   onDisconnect: () => void;
   error: string | null;
+  volumeRef: React.MutableRefObject<number>;
 }
 
 export function LiveVisualizer({
   isConnected,
   isRecording,
   onDisconnect,
-  error
+  error,
+  volumeRef
 }: LiveVisualizerProps) {
   const { t } = useTranslation();
+  const canvasRef = useRef<HTMLCanvasElement>(null);
+  const animationRef = useRef<number | undefined>(undefined);
+
+  useEffect(() => {
+    const canvas = canvasRef.current;
+    if (!canvas || !isConnected) return;
+
+    const ctx = canvas.getContext('2d');
+    if (!ctx) return;
+
+    let time = 0;
+    
+    // Wave configuration
+    const waveCount = 3;
+    const baseColor = getComputedStyle(document.documentElement).getPropertyValue('--primary').trim() || '#4ade80';
+
+    const draw = () => {
+      const width = canvas.width;
+      const height = canvas.height;
+      const volume = volumeRef?.current ?? 0; // 0 to 1
+      
+      // Smooth decay could be handled here or rely on source smoothing
+      // For now, raw volume
+
+      ctx.clearRect(0, 0, width, height);
+
+      const centerY = height / 2;
+      
+      // Draw Waves
+      // We'll draw 3 overlapping sine waves with different phases/speeds
+      // Amplitude is modulated by volume
+      
+      // Dynamic max amplitude based on volume
+      // Base usage (noise) vs Speaking
+      const amplitude = Math.max(5, volume * (height / 3)); 
+
+      for (let i = 0; i < waveCount; i++) {
+        ctx.beginPath();
+        ctx.lineWidth = 2;
+        ctx.strokeStyle = i === 0 ? baseColor : `${baseColor}50`; // fade secondary waves
+        
+        for (let x = 0; x < width; x++) {
+            // Sine equation: y = sin(frequency * x + phase) * amplitude
+            // Frequency depends on i
+            // Phase moves with time
+            const frequency = 0.01 + (i * 0.005);
+            const phase = time * (0.1 + (i * 0.05));
+            const y = centerY + Math.sin(x * frequency + phase) * amplitude * Math.sin(x / width * Math.PI); // Envelope to taper ends
+            
+            if (x === 0) ctx.moveTo(x, y);
+            else ctx.lineTo(x, y);
+        }
+        ctx.stroke();
+      }
+
+      time += 1;
+      animationRef.current = requestAnimationFrame(draw);
+    };
+
+    // Handle Resize
+    const resizeObserver = new ResizeObserver(() => {
+        if (canvas.parentElement) {
+            canvas.width = canvas.parentElement.clientWidth;
+            canvas.height = canvas.parentElement.clientHeight;
+        }
+    });
+    resizeObserver.observe(canvas.parentElement!);
+
+    draw();
+
+    return () => {
+      if (animationRef.current) cancelAnimationFrame(animationRef.current);
+      resizeObserver.disconnect();
+    };
+  }, [isConnected, volumeRef]);
 
   return (
     <div className="live-visualizer">
@@ -36,16 +114,11 @@ export function LiveVisualizer({
 
       <div className="live-active-area">
         {isConnected ? (
-          <div className={`listening-indicator ${isRecording ? 'active' : ''}`}>
-            <div className="pulse-ring ring-1"></div>
-            <div className="pulse-ring ring-2"></div>
-            <div className="pulse-ring ring-3"></div>
-            <div className="mic-icon">
-                <Mic size={32} />
-            </div>
-            <p className="listening-text">
+          <div className="visualizer-canvas-container">
+             <canvas ref={canvasRef} className="wave-canvas" />
+             <p className="listening-text">
                 {isRecording ? (t('live.listening') || 'Listening...') : (t('live.speaking') || 'AI Speaking...')}
-            </p>
+             </p>
           </div>
         ) : (
           <div className="connect-prompt">
@@ -69,7 +142,7 @@ export function LiveVisualizer({
           align-items: center;
           justify-content: space-between;
           height: 100%;
-          padding: 2rem;
+          padding: 1.5rem;
           background: linear-gradient(180deg, var(--card-bg) 0%, rgba(0,0,0,0.2) 100%);
           border-radius: 12px;
           color: var(--foreground);
@@ -101,58 +174,29 @@ export function LiveVisualizer({
             align-items: center;
             justify-content: center;
             width: 100%;
+            position: relative;
         }
 
-        .listening-indicator {
-            position: relative;
+        .visualizer-canvas-container {
+            width: 100%;
+            height: 100%;
             display: flex;
             flex-direction: column;
             align-items: center;
-            gap: 1.5rem;
+            justify-content: center;
+            position: relative;
         }
 
-        .mic-icon {
-            z-index: 10;
-            background: var(--primary);
-            color: black;
-            padding: 1.5rem;
-            border-radius: 50%;
-            box-shadow: 0 0 20px rgba(74, 222, 128, 0.4);
+        .wave-canvas {
+            width: 100%;
+            height: 200px; /* Base height */
         }
 
         .listening-text {
-            font-size: 1.1rem;
+            font-size: 1rem;
             font-weight: 500;
-            animation: fadePulse 2s infinite;
-        }
-
-        .pulse-ring {
-            position: absolute;
-            top: 50%;
-            left: 50%;
-            transform: translate(-50%, -50%);
-            border-radius: 50%;
-            border: 2px solid var(--primary);
-            opacity: 0;
-            top: 2.2rem; /* visually center around mic icon which is ~64px + padding */
-        }
-        
-        .listening-indicator.active .pulse-ring {
-            animation: ripple 2s infinite;
-        }
-
-        .ring-1 { animation-delay: 0s; }
-        .ring-2 { animation-delay: 0.6s; }
-        .ring-3 { animation-delay: 1.2s; }
-
-        @keyframes ripple {
-            0% { width: 60px; height: 60px; opacity: 0.8; }
-            100% { width: 200px; height: 200px; opacity: 0; }
-        }
-
-        @keyframes fadePulse {
-            0%, 100% { opacity: 0.6; }
-            50% { opacity: 1; }
+            opacity: 0.8;
+            margin-top: 1rem;
         }
 
         .end-session-btn {

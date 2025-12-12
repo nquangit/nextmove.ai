@@ -9,6 +9,7 @@ interface UseLiveGeminiProps {
   onToolCall: (name: string, args: Record<string, unknown>) => void;
   systemInstruction?: string;
   tools?: Record<string, unknown>[];
+  onVolumeChange?: (volume: number) => void;
 }
 
 export function useLiveGemini({
@@ -16,7 +17,8 @@ export function useLiveGemini({
   model,
   onToolCall,
   systemInstruction,
-  tools
+  tools,
+  onVolumeChange
 }: UseLiveGeminiProps) {
   const [isConnected, setIsConnected] = useState(false);
   const [isRecording, setIsRecording] = useState(false);
@@ -25,6 +27,9 @@ export function useLiveGemini({
   const websocketRef = useRef<WebSocket | null>(null);
   const audioRecorderRef = useRef<AudioRecorder | null>(null);
   const audioStreamerRef = useRef<AudioStreamer | null>(null);
+  
+  const inputVolRef = useRef(0);
+  const outputVolRef = useRef(0);
 
   const connect = useCallback(() => {
     if (!apiKey) {
@@ -126,7 +131,7 @@ export function useLiveGemini({
     } catch (e) {
       setError(e instanceof Error ? e.message : 'Connection failed');
     }
-  }, [apiKey, model, systemInstruction, tools, onToolCall]);
+  }, [apiKey, model, systemInstruction, tools, onToolCall, onVolumeChange]);
 
   const disconnect = useCallback(() => {
     websocketRef.current?.close();
@@ -135,7 +140,17 @@ export function useLiveGemini({
   }, []);
 
   const startAudio = async () => {
-    audioStreamerRef.current = new AudioStreamer();
+    // Helper to aggregate volume
+    const reportVolume = () => {
+        if (!onVolumeChange) return;
+        const maxVol = Math.max(inputVolRef.current, outputVolRef.current);
+        onVolumeChange(maxVol);
+    };
+
+    audioStreamerRef.current = new AudioStreamer((vol) => {
+        outputVolRef.current = vol;
+        reportVolume();
+    });
     
     audioRecorderRef.current = new AudioRecorder((base64Data) => {
         if (websocketRef.current?.readyState === WebSocket.OPEN) {
@@ -149,6 +164,9 @@ export function useLiveGemini({
             };
             websocketRef.current.send(JSON.stringify(msg));
         }
+    }, (vol) => {
+        inputVolRef.current = vol;
+        reportVolume();
     });
     
     await audioRecorderRef.current.start();
@@ -162,8 +180,25 @@ export function useLiveGemini({
     audioStreamerRef.current?.stop();
     audioStreamerRef.current = null;
     
+    inputVolRef.current = 0;
+    outputVolRef.current = 0;
     setIsRecording(false);
   };
+
+  const sendText = useCallback((text: string) => {
+    if (websocketRef.current?.readyState === WebSocket.OPEN) {
+        const msg = {
+            client_content: {
+                turns: [{
+                    role: "user",
+                    parts: [{ text: text }]
+                }],
+                turn_complete: true
+            }
+        };
+        websocketRef.current.send(JSON.stringify(msg));
+    }
+  }, []);
 
   // Cleanup
   useEffect(() => {
@@ -175,6 +210,7 @@ export function useLiveGemini({
   return {
     connect,
     disconnect,
+    sendText,
     isConnected,
     isRecording,
     error

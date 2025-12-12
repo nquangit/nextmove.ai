@@ -22,6 +22,7 @@ export type GameEndReason = 'checkmate' | 'stalemate' | 'threefold' | 'insuffici
 
 export interface GameState {
   fen: string;
+  pgn: string;
   turn: PlayerColor;
   isGameOver: boolean;
   status: GameStatus;
@@ -91,10 +92,11 @@ export function useChessGame(options: UseChessGameOptions = {}): UseChessGameRet
       }
     }
     
-    // Check for manual game end (resignation/timeout)
+  // Check for manual game end (resignation/timeout)
     if (manualGameEnd) {
       return {
         fen: game.fen(),
+        pgn: game.pgn(),
         turn: game.turn() as PlayerColor,
         isGameOver: true,
         status: manualGameEnd.status,
@@ -126,6 +128,7 @@ export function useChessGame(options: UseChessGameOptions = {}): UseChessGameRet
     
     return {
       fen: game.fen(),
+      pgn: game.pgn(),
       turn: game.turn() as PlayerColor,
       isGameOver,
       status,

@@ -96,6 +96,12 @@ WHEN ANALYZING / SUGGESTING MOVES:
    b. Draw the opponent's best/likely response in RED (e.g., \`drawArrow(respFrom, respTo, "red")\`).
    c. Briefly explain the logic.
 
+CRITICAL VISUALIZATION RULES:
+- ACCURACY IS PARAMOUNT: Before drawing an arrow, VERIFY the coordinates. a1 is bottom-left, h8 is top-right.
+- PAWN CAPTURES: Pawns capture DIAGONALLY. Ensure your red arrows for pawn threats are on the correct diagonal squares, not straight ahead or sideways.
+- VALIDITY: Do NOT draw arrows for illegal moves. If a piece cannot move to a square, do not draw an arrow there.
+- THREATS: A "Threat" (Red Arrow) means a piece can LEGALLY capture on that square next turn.
+
 COLOR CODING:
 - GREEN: User's best/good moves.
 - RED: Opponent's threats, attacks, or best responses.
