@@ -45,7 +45,9 @@
     "advanced": "Nâng cao",
     "expert": "Chuyên gia",
     "timeControl": "Thời gian",
-    "startGame": "Bắt đầu"
+    "startGame": "Bắt đầu",
+    "assistant": "AI Huấn luyện",
+    "assistantDesc": "Chơi với sự hỗ trợ của AI"
   },
   "game": {
     "whiteToMove": "Trắng đi",
@@ -98,5 +100,34 @@
     "inaccuracy": "Không chính xác",
     "mistake": "Sai lầm",
     "blunder": "Sai lầm nghiêm trọng"
+  },
+  "aiAssistant": {
+    "title": "Huấn luyện AI",
+    "settings": "Cài đặt AI",
+    "model": "Mô hình",
+    "apiKey": "Khóa API",
+    "keyConfigured": "Đã cấu hình",
+    "clearKey": "Xóa",
+    "enterKey": "Nhập khóa API Gemini",
+    "getKey": "Lấy khóa API từ Google AI Studio",
+    "testKey": "Kiểm tra",
+    "saveKey": "Lưu",
+    "configure": "Cấu hình",
+    "setupPrompt": "Cấu hình khóa API để bật huấn luyện viên AI",
+    "emptyState": "Hỏi tôi bất cứ điều gì về thế cờ!",
+    "placeholder": "Hỏi về chiến thuật, nước đi...",
+    "notConfigured": "Chưa cấu hình khóa API",
+    "thinking": "Đang suy nghĩ...",
+    "clear": "Xóa chat",
+    "quickPrompts": {
+      "bestMove": "Nước đi tốt nhất ở đây là gì?",
+      "bestMoveShort": "Tốt nhất",
+      "analyze": "Phân tích thế cờ này",
+      "analyzeShort": "Phân tích",
+      "explain": "Giải thích nước đi vừa rồi",
+      "explainShort": "Giải thích",
+      "opening": "Đây là khai cuộc gì?",
+      "openingShort": "Khai cuộc"
+    }
   }
 }

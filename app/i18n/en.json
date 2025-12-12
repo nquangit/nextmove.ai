@@ -45,7 +45,9 @@
     "advanced": "Advanced",
     "expert": "Expert",
     "timeControl": "Time Control",
-    "startGame": "Start Game"
+    "startGame": "Start Game",
+    "assistant": "AI Coach",
+    "assistantDesc": "Play with AI assistance"
   },
   "game": {
     "whiteToMove": "White to move",
@@ -98,5 +100,43 @@
     "inaccuracy": "Inaccuracy",
     "mistake": "Mistake",
     "blunder": "Blunder"
+  },
+  "aiAssistant": {
+    "title": "AI Coach",
+    "settings": "AI Settings",
+    "model": "Model",
+    "apiKey": "API Key",
+    "keyConfigured": "Key configured",
+    "clearKey": "Clear",
+    "enterKey": "Enter your Gemini API key",
+    "getKey": "Get API key from Google AI Studio",
+    "testKey": "Test",
+    "saveKey": "Save",
+    "configure": "Configure",
+    "setupPrompt": "Configure your API key to enable the AI coach",
+    "emptyState": "Ask me anything about your position!",
+    "placeholder": "Ask about strategy, moves...",
+    "notConfigured": "API key not configured",
+    "thinking": "Thinking...",
+    "clear": "Clear chat",
+    "quickPrompts": {
+      "bestMove": "What's the best move here?",
+      "bestMoveShort": "Best move",
+      "analyze": "Analyze this position",
+      "analyzeShort": "Analyze",
+      "explain": "Explain the last move",
+      "explainShort": "Explain",
+      "opening": "What opening is this?",
+      "openingShort": "Opening"
+    }
+  },
+  "live": {
+    "title": "Gemini Live",
+    "connected": "Connected",
+    "disconnected": "Disconnected",
+    "speaking": "Speaking",
+    "listening": "Listening",
+    "readyToConnect": "Ready to Connect",
+    "endSession": "End Session"
   }
 }

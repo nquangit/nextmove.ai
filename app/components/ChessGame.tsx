@@ -8,12 +8,18 @@ import { useStockfish } from '../hooks/useStockfish';
 import { useMoveAnalysis } from '../hooks/useMoveAnalysis';
 import { useChessTimer } from '../hooks/useChessTimer';
 import { useChessSound } from '../hooks/useChessSound';
+import { useBoardAnnotations } from '../hooks/useBoardAnnotations';
+import { useLiveGemini } from '../hooks/useLiveGemini';
+import { useGeminiChat, BoardContext, GeminiSettings, toolDeclarations, SYSTEM_PROMPT } from '../hooks/useGeminiChat';
+import { useSecureStorage } from '../hooks/useSecureStorage';
 import { GameControls } from './GameControls';
 import { MoveHistory } from './MoveHistory';
 import { PlayerBar } from './PlayerBar';
 import { GameConfig } from './GameModeModal';
 import { ConfirmModal } from './ConfirmModal';
 import { GameOverOverlay } from './GameOverOverlay';
+import { AIChatBox } from './AIChatBox';
+import { APIKeyModal } from './APIKeyModal';
 
 interface ChessGameProps {
   config: GameConfig;
@@ -29,7 +35,8 @@ interface PromotionState {
 
 export function ChessGame({ config, onBackToMenu, onNewGame, onResignComplete }: ChessGameProps) {
   const { mode, humanColor, aiDepth, timeControl } = config;
-  const isAiMode = mode === 'ai';
+  const isAiMode = mode === 'ai' || mode === 'assistant';
+  const isAssistantMode = mode === 'assistant';
   
   const {
     gameState,
@@ -59,6 +66,82 @@ export function ChessGame({ config, onBackToMenu, onNewGame, onResignComplete }:
     settings: analysisSettings,
     clearHistory,
   } = useMoveAnalysis();
+  
+  // Board annotations for AI suggestions
+  const {
+    arrows,
+    highlights,
+    addArrow,
+    addHighlight,
+    clearAll: clearAnnotations,
+    getCustomArrows,
+    getCustomSquareStyles: getAnnotationStyles,
+  } = useBoardAnnotations();
+  
+  // AI Chat state
+  const { retrieveAndDecrypt, hasStoredKey } = useSecureStorage();
+  const [geminiApiKey, setGeminiApiKey] = useState<string | null>(null);
+  const [geminiSettings, setGeminiSettings] = useState<GeminiSettings>({ model: 'gemini-2.5-flash' });
+  const [showAPIKeyModal, setShowAPIKeyModal] = useState(false);
+  const [isLiveMode, setIsLiveMode] = useState(false);
+
+  // Live API Hook
+  const liveGemini = useLiveGemini({
+    apiKey: geminiApiKey,
+    model: 'gemini-2.5-flash-native-audio-preview-09-2025',
+    onToolCall: async (name, args) => {
+        console.log('Live Tool Call:', name, args);
+        if (name === 'drawArrow') {
+            const { from, to, color } = args;
+            console.log('Drawing arrow:', from, to, color);
+            addArrow(from as string, to as string, color as string);
+        } else if (name === 'highlightSquare') {
+            addHighlight(args.square as string, args.color as string);
+        } else if (name === 'clearAnnotations') {
+            clearAnnotations();
+        }
+    },
+    systemInstruction: SYSTEM_PROMPT,
+    tools: toolDeclarations as unknown as Record<string, unknown>[]
+  });
+
+  // Effect to toggle connection
+  useEffect(() => {
+    if (isLiveMode && !liveGemini.isConnected && !liveGemini.error) {
+        liveGemini.connect();
+    } else if (!isLiveMode && liveGemini.isConnected) {
+        liveGemini.disconnect();
+    }
+  }, [isLiveMode, liveGemini]);
+
+  const toggleLiveMode = useCallback(() => {
+      setIsLiveMode(prev => !prev);
+  }, []);
+  
+  // Load API key on mount
+  useEffect(() => {
+    const loadApiKey = async () => {
+      if (hasStoredKey()) {
+        const key = await retrieveAndDecrypt();
+        if (key) setGeminiApiKey(key);
+      }
+    };
+    loadApiKey();
+  }, [hasStoredKey, retrieveAndDecrypt]);
+  
+  // Gemini chat hook
+  const {
+    messages: chatMessages,
+    isThinking: isChatThinking,
+    error: chatError,
+    sendMessage: sendChatMessage,
+    clearHistory: clearChatHistory,
+    isConfigured: isChatConfigured,
+  } = useGeminiChat(geminiApiKey, geminiSettings, {
+    drawArrow: addArrow,
+    highlightSquare: addHighlight,
+    clearAnnotations,
+  });
   
   const [selectedSquare, setSelectedSquare] = useState<Square | null>(null);
   const [legalMoves, setLegalMoves] = useState<string[]>([]);
@@ -409,17 +492,23 @@ export function ChessGame({ config, onBackToMenu, onNewGame, onResignComplete }:
               onPieceDrop: handlePieceDrop,
               onSquareClick: handleSquareClick,
               boardOrientation: humanColor === 'b' ? 'black' : 'white',
-              squareStyles: customSquareStyles,
-              arePiecesDraggable: isHumanTurn && !isThinking && !isGameOver && !isAnalyzing,
-              boardWidth: boardSize,
+              squareStyles: {
+                ...customSquareStyles,
+                ...getAnnotationStyles(),
+              },
+              arrows: arrows.map(a => ({
+                startSquare: a.from,
+                endSquare: a.to,
+                color: a.color || 'green',
+              })) as any,
+              allowDragging: isHumanTurn && !isThinking && !isGameOver && !isAnalyzing,
               boardStyle: {
                 borderRadius: '8px',
                 boxShadow: '0 8px 32px rgba(0, 0, 0, 0.3)',
               },
               darkSquareStyle: { backgroundColor: '#779556' },
               lightSquareStyle: { backgroundColor: '#ebecd0' },
-              // eslint-disable-next-line @typescript-eslint/no-explicit-any
-            } as any}
+            }}
           />
           
           {promotionPending && (
@@ -478,8 +567,51 @@ export function ChessGame({ config, onBackToMenu, onNewGame, onResignComplete }:
         />
       </div>
       
-      {/* Right: Move History */}
-      <MoveHistory moves={analysisHistory} />
+      {/* Right: Move History + AI Chat */}
+      <div className="right-panel">
+        <MoveHistory moves={analysisHistory} />
+        
+        {/* AI Chat Box - Only in Assistant mode */}
+        {isAssistantMode && (
+          <AIChatBox
+            messages={chatMessages}
+            isThinking={isChatThinking}
+            error={chatError}
+            isConfigured={isChatConfigured}
+            onSendMessage={sendChatMessage}
+            onClearHistory={clearChatHistory}
+            onOpenSettings={() => setShowAPIKeyModal(true)}
+            boardContext={{
+              fen,
+              turn,
+              moveHistory,
+              isCheck: status === 'check',
+              isCheckmate: status === 'checkmate',
+              isStalemate: status === 'stalemate',
+              legalMoves: [],
+              lastMove: lastMove ? { from: lastMove.from, to: lastMove.to } : undefined,
+            }}
+            isLiveMode={isLiveMode}
+            onToggleLiveMode={toggleLiveMode}
+            liveStatus={{
+                isConnected: liveGemini.isConnected,
+                isRecording: liveGemini.isRecording,
+                error: liveGemini.error
+            }}
+          />
+        )}
+      </div>
+      
+      {/* API Key Modal */}
+      {showAPIKeyModal && (
+        <APIKeyModal
+          isOpen={showAPIKeyModal}
+          onClose={() => setShowAPIKeyModal(false)}
+          onKeyConfigured={(key) => setGeminiApiKey(key)}
+          currentModel={geminiSettings.model}
+          onModelChange={(model) => setGeminiSettings({ model })}
+        />
+      )}
     </div>
   );
 }

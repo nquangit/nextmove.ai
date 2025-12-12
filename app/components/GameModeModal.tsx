@@ -1,7 +1,7 @@
 'use client';
 
 import { useState } from 'react';
-import { Bot, Users, X } from 'lucide-react';
+import { Bot, Users, X, Sparkles } from 'lucide-react';
 import { GameMode, PlayerColor } from '../hooks/useChessGame';
 import { TIME_PRESETS, TimeControl } from '../hooks/useChessTimer';
 import { useTranslation } from '../contexts/LanguageContext';
@@ -46,7 +46,7 @@ export function GameModeModal({ onStart, onClose }: GameModeModalProps) {
       onStart({
         mode,
         humanColor,
-        aiDepth: mode === 'ai' ? DIFFICULTY_PRESETS[selectedDifficulty].depth : 0,
+        aiDepth: (mode === 'ai' || mode === 'assistant') ? DIFFICULTY_PRESETS[selectedDifficulty].depth : 0,
         timeControl: TIME_PRESETS[selectedTimeControl],
       });
     }, 200);
@@ -79,6 +79,15 @@ export function GameModeModal({ onStart, onClose }: GameModeModalProps) {
               <span className="mode-label">{t('gameMode.vsHuman')}</span>
               <span className="mode-desc">Local</span>
             </button>
+            
+            <button
+              className={`mode-button ${mode === 'assistant' ? 'selected' : ''}`}
+              onClick={() => setMode('assistant')}
+            >
+              <span className="mode-icon"><Sparkles size={32} /></span>
+              <span className="mode-label">{t('gameMode.assistant')}</span>
+              <span className="mode-desc">{t('gameMode.assistantDesc')}</span>
+            </button>
           </div>
 
           {mode && (
@@ -100,7 +109,7 @@ export function GameModeModal({ onStart, onClose }: GameModeModalProps) {
             </div>
           )}
 
-          {mode === 'ai' && (
+          {(mode === 'ai' || mode === 'assistant') && (
             <div className="ai-settings">
               <div className="setting-group">
                 <label className="setting-label">{t('gameMode.difficulty')}</label>
