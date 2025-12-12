@@ -1,0 +1,102 @@
+{
+  "common": {
+    "play": "Chơi",
+    "about": "Giới thiệu",
+    "settings": "Cài đặt",
+    "newGame": "Ván mới",
+    "rematch": "Đấu lại",
+    "cancel": "Hủy",
+    "confirm": "Xác nhận",
+    "leave": "Rời đi",
+    "stay": "Ở lại",
+    "undo": "Hoàn tác",
+    "resign": "Đầu hàng",
+    "lightMode": "Chế độ sáng",
+    "darkMode": "Chế độ tối",
+    "loading": "Đang tải..."
+  },
+  "navbar": {
+    "title": "NextMove.AI"
+  },
+  "dashboard": {
+    "title": "NextMove.AI",
+    "subtitle": "Đấu với trí tuệ nhân tạo hoặc bạn bè",
+    "startPlaying": "Bắt đầu chơi",
+    "features": {
+      "aiOpponent": "Đấu với AI",
+      "aiDesc": "Thử thách với Stockfish ở nhiều cấp độ",
+      "localPlay": "Chơi cục bộ",
+      "localDesc": "Chơi với bạn bè trên cùng thiết bị",
+      "analysis": "Phân tích nước đi",
+      "analysisDesc": "Xem phân tích thời gian thực"
+    }
+  },
+  "gameMode": {
+    "title": "Chọn chế độ chơi",
+    "vsAI": "Đấu với AI",
+    "vsHuman": "Đấu với người",
+    "selectColor": "Chọn màu quân",
+    "white": "Trắng",
+    "black": "Đen",
+    "random": "Ngẫu nhiên",
+    "difficulty": "Độ khó",
+    "beginner": "Mới bắt đầu",
+    "intermediate": "Trung bình",
+    "advanced": "Nâng cao",
+    "expert": "Chuyên gia",
+    "timeControl": "Thời gian",
+    "startGame": "Bắt đầu"
+  },
+  "game": {
+    "whiteToMove": "Trắng đi",
+    "blackToMove": "Đen đi",
+    "check": "Chiếu vua",
+    "you": "Bạn",
+    "stockfishAI": "Stockfish AI"
+  },
+  "gameOver": {
+    "victory": "Chiến thắng!",
+    "defeat": "Thất bại",
+    "draw": "Hòa",
+    "whiteWins": "Trắng thắng",
+    "blackWins": "Đen thắng",
+    "byCheckmate": "bằng Chiếu hết",
+    "byResignation": "do Đầu hàng",
+    "byTimeout": "hết Thời gian",
+    "byStalemate": "bằng Hết nước đi",
+    "byThreefold": "bằng Lặp lại 3 lần",
+    "byInsufficient": "bằng Thiếu quân",
+    "byFiftyMove": "bằng Luật 50 nước"
+  },
+  "confirm": {
+    "leaveGame": "Rời ván đấu?",
+    "leaveMessage": "Ván đấu hiện tại sẽ bị hủy. Bạn có chắc muốn rời đi?",
+    "newGame": "Ván mới?",
+    "newGameMessage": "Ván đấu hiện tại sẽ bị hủy. Bạn có muốn bắt đầu ván mới?",
+    "resignGame": "Đầu hàng?",
+    "resignMessage": "Bạn có chắc muốn đầu hàng? Bạn sẽ thua ván này."
+  },
+  "moveHistory": {
+    "title": "Lịch sử",
+    "moves": "nước"
+  },
+  "about": {
+    "title": "Giới thiệu NextMove.AI",
+    "subtitle": "Nền tảng cờ vua hiện đại với Stockfish",
+    "features": "Tính năng",
+    "technology": "Công nghệ",
+    "builtWith": "Được xây dựng với đam mê cờ vua",
+    "viewGithub": "Xem trên GitHub"
+  },
+  "ratings": {
+    "brilliant": "Xuất sắc",
+    "great": "Tuyệt vời",
+    "best": "Tốt nhất",
+    "excellent": "Rất tốt",
+    "good": "Tốt",
+    "book": "Khai cuộc",
+    "inaccuracy": "Không chính xác",
+    "mistake": "Sai lầm",
+    "blunder": "Sai lầm nghiêm trọng"
+  }
+}

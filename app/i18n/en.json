@@ -1,0 +1,102 @@
+{
+  "common": {
+    "play": "Play",
+    "about": "About",
+    "settings": "Settings",
+    "newGame": "New Game",
+    "rematch": "Rematch",
+    "cancel": "Cancel",
+    "confirm": "Confirm",
+    "leave": "Leave",
+    "stay": "Stay",
+    "undo": "Undo",
+    "resign": "Resign",
+    "lightMode": "Light Mode",
+    "darkMode": "Dark Mode",
+    "loading": "Loading..."
+  },
+  "navbar": {
+    "title": "NextMove.AI"
+  },
+  "dashboard": {
+    "title": "NextMove.AI",
+    "subtitle": "Challenge the AI or play with friends",
+    "startPlaying": "Start Playing",
+    "features": {
+      "aiOpponent": "AI Opponent",
+      "aiDesc": "Challenge Stockfish at various levels",
+      "localPlay": "Local Play",
+      "localDesc": "Play with friends on the same device",
+      "analysis": "Move Analysis",
+      "analysisDesc": "Get real-time move ratings"
+    }
+  },
+  "gameMode": {
+    "title": "Select Game Mode",
+    "vsAI": "Play vs AI",
+    "vsHuman": "Play vs Human",
+    "selectColor": "Select Your Color",
+    "white": "White",
+    "black": "Black",
+    "random": "Random",
+    "difficulty": "Difficulty",
+    "beginner": "Beginner",
+    "intermediate": "Intermediate",
+    "advanced": "Advanced",
+    "expert": "Expert",
+    "timeControl": "Time Control",
+    "startGame": "Start Game"
+  },
+  "game": {
+    "whiteToMove": "White to move",
+    "blackToMove": "Black to move",
+    "check": "Check",
+    "you": "You",
+    "stockfishAI": "Stockfish AI"
+  },
+  "gameOver": {
+    "victory": "Victory!",
+    "defeat": "Defeat",
+    "draw": "Draw",
+    "whiteWins": "White Wins",
+    "blackWins": "Black Wins",
+    "byCheckmate": "by Checkmate",
+    "byResignation": "Resigned",
+    "byTimeout": "by Timeout",
+    "byStalemate": "by Stalemate",
+    "byThreefold": "by Threefold Repetition",
+    "byInsufficient": "by Insufficient Material",
+    "byFiftyMove": "by Fifty-Move Rule"
+  },
+  "confirm": {
+    "leaveGame": "Leave Game?",
+    "leaveMessage": "Your current game will be abandoned. Are you sure you want to leave?",
+    "newGame": "Start New Game?",
+    "newGameMessage": "Your current game will be abandoned. Are you sure you want to start a new game?",
+    "resignGame": "Resign Game?",
+    "resignMessage": "Are you sure you want to resign? You will lose this game."
+  },
+  "moveHistory": {
+    "title": "Move History",
+    "moves": "moves"
+  },
+  "about": {
+    "title": "About NextMove.AI",
+    "subtitle": "A modern chess platform powered by Stockfish",
+    "features": "Features",
+    "technology": "Technology",
+    "builtWith": "Built with passion for chess",
+    "viewGithub": "View on GitHub"
+  },
+  "ratings": {
+    "brilliant": "Brilliant",
+    "great": "Great",
+    "best": "Best",
+    "excellent": "Excellent",
+    "good": "Good",
+    "book": "Book",
+    "inaccuracy": "Inaccuracy",
+    "mistake": "Mistake",
+    "blunder": "Blunder"
+  }
+}

@@ -1,0 +1,157 @@
+'use client';
+
+import { useState } from 'react';
+import { Bot, Users, X } from 'lucide-react';
+import { GameMode, PlayerColor } from '../hooks/useChessGame';
+import { TIME_PRESETS, TimeControl } from '../hooks/useChessTimer';
+import { useTranslation } from '../contexts/LanguageContext';
+
+export interface GameConfig {
+  mode: GameMode;
+  humanColor: PlayerColor;
+  aiDepth: number;
+  timeControl: TimeControl;
+}
+
+interface GameModeModalProps {
+  onStart: (config: GameConfig) => void;
+  onClose: () => void;
+}
+
+const DIFFICULTY_KEYS = ['beginner', 'intermediate', 'advanced', 'expert'] as const;
+const DIFFICULTY_PRESETS = [
+  { key: 'beginner', depth: 3, description: '~1s' },
+  { key: 'intermediate', depth: 8, description: '~3s' },
+  { key: 'advanced', depth: 12, description: '~8s' },
+  { key: 'expert', depth: 16, description: '~15s' },
+];
+
+export function GameModeModal({ onStart, onClose }: GameModeModalProps) {
+  const { t } = useTranslation();
+  const [mode, setMode] = useState<GameMode | null>(null);
+  const [humanColor, setHumanColor] = useState<PlayerColor>('w');
+  const [selectedDifficulty, setSelectedDifficulty] = useState(1);
+  const [selectedTimeControl, setSelectedTimeControl] = useState(0);
+  const [isClosing, setIsClosing] = useState(false);
+
+  const handleClose = () => {
+    setIsClosing(true);
+    setTimeout(() => onClose(), 200);
+  };
+
+  const handleStartGame = () => {
+    if (!mode) return;
+    setIsClosing(true);
+    setTimeout(() => {
+      onStart({
+        mode,
+        humanColor,
+        aiDepth: mode === 'ai' ? DIFFICULTY_PRESETS[selectedDifficulty].depth : 0,
+        timeControl: TIME_PRESETS[selectedTimeControl],
+      });
+    }, 200);
+  };
+
+  return (
+    <div className={`modal-overlay ${isClosing ? 'closing' : ''}`} onClick={handleClose}>
+      <div className={`modal-content game-mode-modal ${isClosing ? 'closing' : ''}`} onClick={e => e.stopPropagation()}>
+        <div className="modal-header">
+          <h2>{t('gameMode.title')}</h2>
+          <button className="modal-close" onClick={handleClose}><X size={20} /></button>
+        </div>
+        
+        <div className="modal-body">
+          <div className="mode-buttons">
+            <button
+              className={`mode-button ${mode === 'ai' ? 'selected' : ''}`}
+              onClick={() => setMode('ai')}
+            >
+              <span className="mode-icon"><Bot size={32} /></span>
+              <span className="mode-label">{t('gameMode.vsAI')}</span>
+              <span className="mode-desc">Stockfish</span>
+            </button>
+            
+            <button
+              className={`mode-button ${mode === 'human' ? 'selected' : ''}`}
+              onClick={() => setMode('human')}
+            >
+              <span className="mode-icon"><Users size={32} /></span>
+              <span className="mode-label">{t('gameMode.vsHuman')}</span>
+              <span className="mode-desc">Local</span>
+            </button>
+          </div>
+
+          {mode && (
+            <div className="settings-section">
+              <div className="setting-group">
+                <label className="setting-label">⏱️ {t('gameMode.timeControl')}</label>
+                <div className="time-control-options">
+                  {TIME_PRESETS.map((preset, index) => (
+                    <button
+                      key={preset.name}
+                      className={`time-btn ${selectedTimeControl === index ? 'selected' : ''}`}
+                      onClick={() => setSelectedTimeControl(index)}
+                    >
+                      {preset.name}
+                    </button>
+                  ))}
+                </div>
+              </div>
+            </div>
+          )}
+
+          {mode === 'ai' && (
+            <div className="ai-settings">
+              <div className="setting-group">
+                <label className="setting-label">{t('gameMode.difficulty')}</label>
+                <div className="difficulty-options">
+                  {DIFFICULTY_PRESETS.map((preset, index) => (
+                    <button
+                      key={preset.key}
+                      className={`difficulty-btn ${selectedDifficulty === index ? 'selected' : ''}`}
+                      onClick={() => setSelectedDifficulty(index)}
+                    >
+                      <span className="difficulty-name">{t(`gameMode.${preset.key}`)}</span>
+                      <span className="difficulty-time">{preset.description}</span>
+                    </button>
+                  ))}
+                </div>
+              </div>
+
+              <div className="setting-group">
+                <label className="setting-label">{t('gameMode.selectColor')}</label>
+                <div className="color-options">
+                  <button
+                    className={`color-btn ${humanColor === 'w' ? 'selected' : ''}`}
+                    onClick={() => setHumanColor('w')}
+                  >
+                    <span className="color-piece">♔</span>
+                    <span className="color-name">{t('gameMode.white')}</span>
+                  </button>
+                  <button
+                    className={`color-btn ${humanColor === 'b' ? 'selected' : ''}`}
+                    onClick={() => setHumanColor('b')}
+                  >
+                    <span className="color-piece">♚</span>
+                    <span className="color-name">{t('gameMode.black')}</span>
+                  </button>
+                </div>
+              </div>
+            </div>
+          )}
+        </div>
+        
+        <div className="modal-footer">
+          <button className="btn-secondary" onClick={handleClose}>{t('common.cancel')}</button>
+          <button 
+            className="btn-primary" 
+            onClick={handleStartGame}
+            disabled={!mode}
+          >
+            {t('gameMode.startGame')}
+          </button>
+        </div>
+      </div>
+    </div>
+  );
+}
