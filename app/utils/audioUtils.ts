@@ -220,4 +220,12 @@ export class AudioStreamer {
       this.monitorVolume();
     }
   }
+
+  // Clear the audio queue and reset scheduling for interruption handling
+  clearQueue() {
+    this.audioQueue = [];
+    // Reset scheduled time to now to stop playing any scheduled audio
+    this.scheduledTime = this.audioContext.currentTime;
+    console.log('Audio queue cleared for interruption');
+  }
 }

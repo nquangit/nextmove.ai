@@ -3,6 +3,7 @@
 import { useState, useCallback, useEffect, useRef } from 'react';
 import { Chessboard } from 'react-chessboard';
 import { Square } from 'chess.js';
+import { toJpeg } from 'html-to-image';
 import { useChessGame, PlayerColor } from '../hooks/useChessGame';
 import { useStockfish } from '../hooks/useStockfish';
 import { useMoveAnalysis } from '../hooks/useMoveAnalysis';
@@ -179,30 +180,46 @@ export function ChessGame({ config, onBackToMenu, onNewGame, onResignComplete }:
   // Keep AI updated with board state changes in Live Mode
   useEffect(() => {
     if (isLiveMode && liveGemini.isConnected) {
-        // Clear previous analysis arrows/highlights when board state changes
-        clearAnnotations();
-        // Log the board state
-        console.log('Board State:', fen);
+        const captureAndSend = async () => {
+             // Clear prev annotations
+             clearAnnotations();
 
-        const lastMoveColor = turn === 'w' ? 'Black' : 'White';
-        const lastMoveString = lastMove ? `${lastMove.from}${lastMove.to}` : 'None';
-        
-        let contextMessage = '';
-        
-        if (turn === humanColor) {
-             // User's turn - Explicit analysis request
-             contextMessage = `SYSTEM_UPDATE: Opponent (${lastMoveColor}) moved ${lastMoveString}. Current FEN: ${fen}. Current PGN: ${pgn}. 
-             Please ANALYZE the opponent's move (explain threats/intent) and suggest the best counter-moves for ${turn === 'w' ? 'White' : 'Black'}.`;
-             console.log('Sending Live Context Update:', contextMessage);
-             liveGemini.sendText(contextMessage);
-            }
-        // else {
-        //      // AI's turn (after user moved) - Just state update
-        //      // We tell it explicitly NOT to respond to prevent self-analysis
-        //      contextMessage = `SYSTEM_UPDATE: User (${lastMoveColor}) moved ${lastMoveString}. Current FEN: ${fen}. Current PGN: ${pgn}. The engine is calculating. DO NOT RESPONSE.`;
-        // }
+             const lastMoveColor = turn === 'w' ? 'Black' : 'White';
+             const lastMoveString = lastMove ? `${lastMove.from}${lastMove.to}` : 'None';
+             
+             // Capture Board Image
+             try {
+                const boardElement = document.getElementById('chessboard-container');
+                console.log('Board Element:', boardElement);
+                if (boardElement) {
+                    const dataUrl = await toJpeg(boardElement, {
+                        quality: 0.6,
+                        // Ensure we capture the whole board
+                        width: boardElement.offsetWidth,
+                        height: boardElement.offsetHeight
+                    });
+                    const base64Image = dataUrl.split(',')[1];
+                    console.log('Sending Live Context Image');
+                    liveGemini.sendImage(base64Image, 'image/jpeg');
+                }
+             } catch (err) {
+                 console.error('Failed to capture board:', err);
+             }
+
+             // Only send text prompt (which triggers AI response) on USER's turn
+             if (turn === humanColor) {
+                  // User's turn - Send analysis request
+                  const contextMessage = `SYSTEM_UPDATE: Opponent (${lastMoveColor}) moved ${lastMoveString}. Current PGN: ${pgn}. 
+                  I have sent you a screenshot of the current board. Please ANALYZE the opponent's move (explain threats/intent) and suggest the best counter-moves for ${turn === 'w' ? 'White' : 'Black'}.`;
+                  
+                  console.log('Sending Live Context Update:', contextMessage);
+                  liveGemini.sendText(contextMessage);
+             }
+             // On AI turn: We sent the image via realtimeInput (silent), no text = no response triggered
+        };
+        captureAndSend();
     }
-  }, [fen, pgn, turn, isLiveMode, liveGemini.isConnected, liveGemini.sendText, humanColor, lastMove, clearAnnotations]);
+  }, [fen, pgn, turn, isLiveMode, liveGemini.isConnected, liveGemini.sendText, liveGemini.sendImage, humanColor, lastMove, clearAnnotations]);
 
   // Effect to toggle connection
   useEffect(() => {
@@ -518,7 +535,7 @@ export function ChessGame({ config, onBackToMenu, onNewGame, onResignComplete }:
           isActive={turn !== humanColor}
         />
         
-        <div className="board-wrapper" style={{ width: boardSize, height: boardSize }}>
+        <div id="chessboard-container" className="board-wrapper" style={{ width: boardSize, height: boardSize }}>
           {stockfishError && (
             <div className="stockfish-error">
               ⚠️ {stockfishError}
