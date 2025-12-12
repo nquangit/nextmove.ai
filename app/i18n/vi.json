@@ -129,5 +129,14 @@
       "opening": "Đây là khai cuộc gì?",
       "openingShort": "Khai cuộc"
     }
+  },
+  "live": {
+    "title": "Gemini Live",
+    "connected": "Đã kết nối",
+    "disconnected": "Ngắt kết nối",
+    "speaking": "Đang nói",
+    "listening": "Đang nghe",
+    "readyToConnect": "Sẵn sàng kết nối",
+    "endSession": "Kết thúc"
   }
 }
