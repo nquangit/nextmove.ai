@@ -14,7 +14,6 @@ export function Dashboard({ onStartGame }: DashboardProps) {
     <div className="dashboard">
       <div className="dashboard-hero">
         <h1 className="dashboard-title">
-          <span className="chess-icon">♟</span>
           {t('dashboard.title')}
         </h1>
         <p className="dashboard-subtitle">

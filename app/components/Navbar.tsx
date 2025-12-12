@@ -74,7 +74,6 @@ export function Navbar({
       <nav className="navbar">
         <div className="navbar-left">
           <Link href="/" className="navbar-brand" onClick={handleLogoClick}>
-            <span className="navbar-logo">♟</span>
             <span className="navbar-title">{t('navbar.title')}</span>
           </Link>
           

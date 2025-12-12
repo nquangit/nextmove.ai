@@ -30,8 +30,8 @@
 @theme inline {
   --color-background: var(--background);
   --color-foreground: var(--foreground);
-  --font-sans: var(--font-geist-sans);
-  --font-mono: var(--font-geist-mono);
+  --font-sans: var(--font-trade-winds);
+  --font-mono: var(--font-orbitron);
 }
 
 * {
@@ -93,8 +93,10 @@ body {
 }
 
 .navbar-title {
+  font-family: var(--font-trade-winds), sans-serif;
   font-size: 1.25rem;
   font-weight: 700;
+  letter-spacing: 0.05em;
   background: linear-gradient(135deg, #4ade80, #3b82f6);
   -webkit-background-clip: text;
   -webkit-text-fill-color: transparent;
@@ -200,8 +202,9 @@ body {
 }
 
 .dashboard-title {
+  font-family: var(--font-trade-winds), sans-serif;
   font-size: 4rem;
-  font-weight: 700;
+  letter-spacing: 0.05em;
   margin: 0;
   display: flex;
   align-items: center;
@@ -435,8 +438,10 @@ body {
 }
 
 .mode-title {
+  font-family: var(--font-trade-winds), sans-serif;
   font-size: 3rem;
   font-weight: 700;
+  letter-spacing: 0.05em;
   background: linear-gradient(135deg, #4ade80, #3b82f6);
   -webkit-background-clip: text;
   -webkit-text-fill-color: transparent;
@@ -2280,8 +2285,10 @@ body {
 }
 
 .loading-title {
-  font-size: 1.5rem;
+  font-family: var(--font-trade-winds), sans-serif;
+  font-size: 1.7rem;
   font-weight: 700;
+  letter-spacing: 0.08em;
   background: linear-gradient(135deg, var(--primary) 0%, var(--secondary) 100%);
   -webkit-background-clip: text;
   -webkit-text-fill-color: transparent;
