@@ -1,6 +1,10 @@
 # NextMove.ai ♟️🤖
 
-![Project Banner](public/globe.svg) **NextMove.ai** là một nền tảng cờ vua hiện đại, tích hợp trí tuệ nhân tạo để mang lại trải nghiệm chơi, phân tích và học tập vượt trội. Dự án kết hợp sức mạnh tính toán của **Stockfish** với khả năng ngôn ngữ tự nhiên của **Google Gemini 2.5**, giúp giải thích các nước đi phức tạp một cách dễ hiểu như một huấn luyện viên thực thụ.
+![Project Banner](public/website.png)
+
+---
+
+**NextMove.ai** là một nền tảng cờ vua hiện đại, tích hợp trí tuệ nhân tạo để mang lại trải nghiệm chơi, phân tích và học tập vượt trội. Dự án kết hợp sức mạnh tính toán của **Stockfish** với khả năng ngôn ngữ tự nhiên của **Google Gemini 2.5**, giúp giải thích các nước đi phức tạp một cách dễ hiểu như một huấn luyện viên thực thụ.
 
 Được xây dựng với **Next.js 16**, **React 19**, và **Tailwind CSS 4**.
 
