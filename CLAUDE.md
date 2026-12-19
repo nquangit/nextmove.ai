@@ -9,7 +9,7 @@ npm install
 npm run dev      # next dev on http://localhost:3000
 npm run build    # production build (also the de-facto type check)
 npm run lint     # eslint (flat config, eslint-config-next)
-node scripts/setup-stockfish.js   # re-copy engine files from node_modules/stockfish.js into public/
+node scripts/setup-stockfish.js   # after upgrading the `stockfish` devDependency: copy its lite-single build into public/ (replaces old builds)
 ```
 
 There is no test suite and no test runner configured.
@@ -24,7 +24,7 @@ Routes: `app/page.tsx` (landing/dashboard), `app/play/page.tsx` (game), `app/abo
 
 Core hooks (`app/hooks/`):
 - `useChessGame` — wraps a single mutable `chess.js` `Chess` instance kept in `useState`; re-renders are forced with a counter, and `gameState` (incl. verbose `moves`) is derived via `useMemo`. Resign/timeout are tracked separately since chess.js doesn't know about them.
-- `useStockfish` — spawns `/stockfish.wasm.js` (or `/stockfish.js` fallback) as a Worker and speaks UCI. Searches are **queued**, one at a time, never cancelled by a newer request. `ChessGame` runs **two instances**: `engine` (opponent, with optional `Skill Level`) and `analyzer` (move ratings + coach `getTopLines` MultiPV). Scores follow UCI: **from the side to move**; mate maps to ±100000.
+- `useStockfish` — spawns `/stockfish-19-lite-single.js` (Stockfish 19, lite NNUE, single-threaded, no COOP/COEP headers needed) as a Worker and speaks UCI. Searches are **queued**, one at a time, never cancelled by a newer request. `ChessGame` runs **two instances**: `engine` (opponent, with optional `Skill Level`) and `analyzer` (move ratings + coach `getTopLines` MultiPV). Scores follow UCI: **from the side to move**; mate maps to ±100000.
 - `useMoveAnalysis` — rates each move from centipawn loss between two analyzer evaluations (before: mover to move; after: flipped). Results are keyed by **ply** (`analyses[ply]`); `MoveHistory` renders `gameState.moves` and looks ratings up by ply. Settings come from the `/play` Settings panel.
 - `useAIChat` — chat via `fetch` to `${baseUrl}/chat/completions` (OpenAI format) with tools `drawArrow`/`highlightSquare`/`clearAnnotations`, max 5 tool rounds, last 10 messages as history. Each question carries FEN, legal moves in SAN and `getEngineContext` (Stockfish top lines + last-move verdict). Tool args are untrusted: `isArrowLegal` drops arrows that are not legal for either side. Errors are typed `AIError` codes translated in `AIChatBox`.
 - Providers live in `app/utils/aiProviders.ts` (Groq default, Gemini, OpenRouter, Cerebras, Mistral, Custom e.g. Ollama); models are typed in or fetched via `GET /models`, never hardcoded in UI. `app/utils/aiConfig.ts` stores settings and one plain-text key per provider (`localStorage`, or `sessionStorage` when "remember" is off).
@@ -38,5 +38,5 @@ Game modes (`GameMode`): `ai` (vs Stockfish at `aiDepth` + `aiSkill`), `human` (
 
 - **i18n**: `app/contexts/LanguageContext.tsx` provides `useTranslation().t('dot.path')` over `app/i18n/{vi,en}.json`. Default language is `vi`. `Translations` is typed from `vi.json`, so add keys to **both** files (vi first). A few strings are still hardcoded English (e.g. the Settings panel).
 - **Styling**: Tailwind v4 is imported, but most styling is hand-written class-based CSS in `app/globals.css` (~2700 lines) using CSS variables; light theme is `[data-theme="light"]`, toggled in `Navbar` and persisted as `localStorage['chess-theme']`.
-- `public/stockfish*.{js,wasm}` are committed vendored engine files; don't edit them by hand.
+- `public/stockfish-*.{js,wasm}` are vendored engine files committed to git (Vercel does not run the setup script); don't edit them by hand. The full (94MB) and multi-threaded builds were rejected: too large / need cross-origin isolation.
 - Path alias `@/*` → repo root (tsconfig), though the code mostly uses relative imports.

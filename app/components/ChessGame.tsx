@@ -36,7 +36,7 @@ interface PromotionState {
 }
 
 const COACH_LINES = 3;
-const COACH_DEPTH = 14;
+const COACH_DEPTH = 18; // ~1.2s for 3 lines with Stockfish 19 lite
 const HINT_ARROW_COLOR = 'rgba(37, 99, 235, 0.8)'; // engine hint: blue, distinct from the coach's arrows
 
 // English on purpose: this text goes to the LLM, not the UI

@@ -1,28 +1,29 @@
 /**
- * Setup script to copy Stockfish engine files to public directory
- * Run with: node scripts/setup-stockfish.js
+ * Copies the Stockfish engine build used in the browser into public/.
+ * The lite single-threaded build is small (~1.8MB) and needs no
+ * cross-origin isolation headers, so it works on any static host.
+ * Run after upgrading the `stockfish` package: node scripts/setup-stockfish.js
  */
 
 const fs = require('fs');
 const path = require('path');
 
-const sourceDir = path.join(__dirname, '..', 'node_modules', 'stockfish.js');
+const sourceDir = path.join(path.dirname(require.resolve('stockfish/package.json')), 'bin');
 const targetDir = path.join(__dirname, '..', 'public');
+const files = fs.readdirSync(sourceDir).filter(f => /^stockfish-\d+-lite-single\.(js|wasm)$/.test(f));
 
-const files = ['stockfish.js', 'stockfish.wasm', 'stockfish.wasm.js'];
+if (files.length !== 2) {
+  console.error(`Expected the lite-single .js and .wasm in ${sourceDir}, found: ${files.join(', ') || 'none'}`);
+  process.exit(1);
+}
 
-console.log('📋 Copying Stockfish files to public directory...\n');
+// Old engine builds would otherwise linger next to the new ones
+for (const old of fs.readdirSync(targetDir).filter(f => /^stockfish.*\.(js|wasm)$/.test(f))) {
+  fs.unlinkSync(path.join(targetDir, old));
+  console.log(`Removed ${old}`);
+}
 
-files.forEach(file => {
-  const sourcePath = path.join(sourceDir, file);
-  const targetPath = path.join(targetDir, file);
-  
-  try {
-    fs.copyFileSync(sourcePath, targetPath);
-    console.log(`✅ Copied ${file}`);
-  } catch (error) {
-    console.error(`❌ Failed to copy ${file}: ${error.message}`);
-  }
-});
-
-console.log('\n🎉 Done! Stockfish is ready to use.');
+for (const file of files) {
+  fs.copyFileSync(path.join(sourceDir, file), path.join(targetDir, file));
+  console.log(`Copied ${file}`);
+}

@@ -33,7 +33,7 @@ Dự án sử dụng các thư viện và công nghệ mới nhất:
 * **Chess Logic:**
     * `chess.js`: Xử lý logic luật cờ vua.
     * `react-chessboard`: Hiển thị bàn cờ tương tác.
-    * `stockfish.js`: Engine cờ vua chạy trên WebAssembly.
+    * `stockfish` (Stockfish 19, bản lite single-threaded): Engine cờ vua chạy trên WebAssembly.
 * **AI Integration:**
     * `@google/genai`: SDK kết nối với Google Gemini Models.
 * **State & Utils:** `html-to-image`, `react-markdown`.
@@ -108,11 +108,11 @@ nextmove.ai/
 │   ├── layout.tsx             # Root Layout
 │   └── page.tsx               # Trang chủ (Landing Page)
 ├── public/                    # Tài nguyên tĩnh (Static Assets)
-│   ├── stockfish.js           # Stockfish Engine Worker
-│   ├── stockfish.wasm         # WebAssembly Binary cho Stockfish
+│   ├── stockfish-19-lite-single.js    # Stockfish 19 Engine Worker
+│   ├── stockfish-19-lite-single.wasm  # WebAssembly Binary cho Stockfish
 │   └── ... (images, icons)
 ├── scripts/                   # Scripts hỗ trợ phát triển
-│   └── setup-stockfish.js     # Script tải/cài đặt Stockfish
+│   └── setup-stockfish.js     # Chép bản build Stockfish từ node_modules vào public/
 ├── next.config.ts             # Cấu hình Next.js
 ├── tailwind.config.ts         # Cấu hình Tailwind CSS (tích hợp trong CSS v4)
 └── package.json               # Dependencies và Scripts
