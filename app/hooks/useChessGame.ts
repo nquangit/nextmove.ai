@@ -3,7 +3,7 @@
 import { useState, useCallback, useMemo } from 'react';
 import { Chess, Move, Square } from 'chess.js';
 
-export type GameMode = 'ai' | 'human' | 'assistant';
+export type GameMode = 'ai' | 'human' | 'assistant' | 'free';
 export type PlayerColor = 'w' | 'b';
 export type GameStatus = 
   | 'setup'

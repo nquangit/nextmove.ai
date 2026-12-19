@@ -1,7 +1,7 @@
 'use client';
 
 import { useState } from 'react';
-import { Bot, Users, X, Sparkles } from 'lucide-react';
+import { Bot, Users, X, Sparkles, Shuffle, Move } from 'lucide-react';
 import { GameMode, PlayerColor } from '../hooks/useChessGame';
 import { TIME_PRESETS, TimeControl } from '../hooks/useChessTimer';
 import { useTranslation } from '../contexts/LanguageContext';
@@ -11,6 +11,7 @@ export interface GameConfig {
   humanColor: PlayerColor;
   aiDepth: number;
   aiSkill?: number; // Stockfish Skill Level 0-20; undefined = full strength
+  startFen?: string; // custom start position (from free play)
   timeControl: TimeControl;
 }
 
@@ -19,7 +20,6 @@ interface GameModeModalProps {
   onClose: () => void;
 }
 
-const DIFFICULTY_KEYS = ['beginner', 'intermediate', 'advanced', 'expert'] as const;
 const DIFFICULTY_PRESETS = [
   // Depth alone keeps the engine strong even at low values; Skill Level makes it actually err
   { key: 'beginner', depth: 5, skill: 0, description: '~1s' },
@@ -31,7 +31,7 @@ const DIFFICULTY_PRESETS = [
 export function GameModeModal({ onStart, onClose }: GameModeModalProps) {
   const { t } = useTranslation();
   const [mode, setMode] = useState<GameMode | null>(null);
-  const [humanColor, setHumanColor] = useState<PlayerColor>('w');
+  const [humanColor, setHumanColor] = useState<PlayerColor | 'random'>('w');
   const [selectedDifficulty, setSelectedDifficulty] = useState(1);
   const [selectedTimeControl, setSelectedTimeControl] = useState(0);
   const [isClosing, setIsClosing] = useState(false);
@@ -47,7 +47,8 @@ export function GameModeModal({ onStart, onClose }: GameModeModalProps) {
     setTimeout(() => {
       onStart({
         mode,
-        humanColor,
+        // Resolved once here so the whole game (board orientation, AI side) agrees
+        humanColor: humanColor === 'random' ? (Math.random() < 0.5 ? 'w' : 'b') : humanColor,
         aiDepth: (mode === 'ai' || mode === 'assistant') ? DIFFICULTY_PRESETS[selectedDifficulty].depth : 0,
         aiSkill: DIFFICULTY_PRESETS[selectedDifficulty].skill,
         timeControl: TIME_PRESETS[selectedTimeControl],
@@ -91,9 +92,18 @@ export function GameModeModal({ onStart, onClose }: GameModeModalProps) {
               <span className="mode-label">{t('gameMode.assistant')}</span>
               <span className="mode-desc">{t('gameMode.assistantDesc')}</span>
             </button>
+
+            <button
+              className={`mode-button ${mode === 'free' ? 'selected' : ''}`}
+              onClick={() => setMode('free')}
+            >
+              <span className="mode-icon"><Move size={32} /></span>
+              <span className="mode-label">{t('gameMode.freePlay')}</span>
+              <span className="mode-desc">{t('gameMode.freePlayDesc')}</span>
+            </button>
           </div>
 
-          {mode && (
+          {mode && mode !== 'free' && (
             <div className="settings-section">
               <div className="setting-group">
                 <label className="setting-label">⏱️ {t('gameMode.timeControl')}</label>
@@ -146,6 +156,13 @@ export function GameModeModal({ onStart, onClose }: GameModeModalProps) {
                   >
                     <span className="color-piece">♚</span>
                     <span className="color-name">{t('gameMode.black')}</span>
+                  </button>
+                  <button
+                    className={`color-btn ${humanColor === 'random' ? 'selected' : ''}`}
+                    onClick={() => setHumanColor('random')}
+                  >
+                    <span className="color-piece"><Shuffle size={28} /></span>
+                    <span className="color-name">{t('gameMode.random')}</span>
                   </button>
                 </div>
               </div>
