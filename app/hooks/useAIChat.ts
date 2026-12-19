@@ -72,18 +72,21 @@ interface ModelsResponse {
 const COLORS = new Set(['green', 'red', 'blue', 'yellow']);
 const SQUARE_PATTERN = /^[a-h][1-8]$/;
 const MAX_TOOL_ROUNDS = 5;
+const MAX_ARROWS = 4; // more than this turns the board into an unreadable tangle
 
 const SYSTEM_PROMPT = `You are a chess coach for NextMove.AI. Be extremely visual and concise.
 
 SHOW, DON'T JUST TELL:
 - Use drawArrow and highlightSquare to illustrate moves and ideas. Keep text to 1-2 supporting sentences when possible.
 - Draw good moves for the user in green, opponent threats or replies in red, alternatives in blue, and important squares in yellow.
-- Clear stale annotations before replacing a diagram.
+- Draw at most ${MAX_ARROWS} arrows per answer: the best move and its main reply, not every idea.
+- Never describe tool calls, arrows, colors or highlights in your text (no "(arrow from b8 to d7)"); the board already shows them.
 
 ACCURACY:
 - Only suggest moves that appear in the supplied legal-moves list.
 - Verify every coordinate before using a tool. Pawns capture diagonally; never draw an illegal move.
-- If engine analysis is supplied, ground evaluations and recommendations in it. Do not invent engine scores or claims.
+- If engine analysis is supplied, ground evaluations and recommendations in it: the first engine line IS the best move. Do not invent engine scores or claims.
+- Name moves in SAN exactly as in the legal-moves list and engine lines (e.g. Nbd7), and name pieces by the square they stand on now.
 
 Reply in the language used by the user. Use Markdown for concise formatting.`;
 
@@ -213,7 +216,7 @@ export async function listModels(baseUrl: string, apiKey: string | null): Promis
   }
 }
 
-async function executeTool(call: ToolCall, fen: string, tools: ToolCallbacks): Promise<string> {
+async function executeTool(call: ToolCall, fen: string, tools: ToolCallbacks, arrowsDrawn: { count: number }): Promise<string> {
   let args: unknown;
   try {
     args = JSON.parse(call.function.arguments);
@@ -227,6 +230,10 @@ async function executeTool(call: ToolCall, fen: string, tools: ToolCallbacks): P
     if (typeof from !== 'string' || typeof to !== 'string' || !isArrowLegal(fen, from, to)) {
       return `Rejected: ${String(from)}-${String(to)} is not a legal move in this position`;
     }
+    if (arrowsDrawn.count >= MAX_ARROWS) {
+      return `Rejected: at most ${MAX_ARROWS} arrows per answer`;
+    }
+    arrowsDrawn.count += 1;
     tools.drawArrow(from, to, optionalColor(args.color));
     return `Drew arrow from ${from} to ${to}`;
   }
@@ -284,6 +291,9 @@ export function useAIChat(options: UseAIChatOptions): {
     setMessages((current) => [...current, userMessage]);
     setIsThinking(true);
     setError(null);
+    // Arrows from an earlier answer belong to an earlier question/position
+    tools.clearAnnotations();
+    const arrowsDrawn = { count: 0 };
 
     try {
       const chess = new Chess(context.fen);
@@ -337,7 +347,7 @@ export function useAIChat(options: UseAIChatOptions): {
         const toolCalls = assistant.tool_calls ?? [];
         if (toolCalls.length === 0) break;
         for (const call of toolCalls) {
-          const result = await executeTool(call, context.fen, tools);
+          const result = await executeTool(call, context.fen, tools, arrowsDrawn);
           apiMessages.push({ role: 'tool', tool_call_id: call.id, content: result });
         }
       }

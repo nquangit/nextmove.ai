@@ -151,7 +151,8 @@
       "model": "The model does not exist or is not supported by the provider.",
       "network": "Could not connect to the provider. Check your network and Base URL.",
       "unknown": "An unknown error occurred while contacting the AI provider."
-    }
+    },
+    "autoPrompt": "Comment on my last move and suggest the best move now."
   },
   "freePlay": {
     "title": "Free Play Board",
@@ -173,5 +174,29 @@
     "invalidPosition": "This position cannot be played.",
     "opponentInCheck": "The side not to move is currently in check.",
     "gameOver": "This position is already over or has no legal moves."
+  },
+  "settings": {
+    "title": "Settings",
+    "moveAnalysis": "Move analysis",
+    "enableRatings": "Rate moves",
+    "autoAnalyze": "Analyze every move automatically",
+    "showBestMove": "Show best move (Stockfish)",
+    "autoCoach": "Ask the AI coach after every move",
+    "autoCoachHint": "AI Coach mode only; each move uses one API call.",
+    "depth": "Analysis depth",
+    "fast": "Fast",
+    "deep": "Deep",
+    "ratingsLegend": "Rating symbols"
+  },
+  "insights": {
+    "title": "Analysis",
+    "bestMove": "Best move",
+    "evaluation": "Evaluation",
+    "topLines": "Main lines",
+    "yourLastMove": "Your last move",
+    "betterWas": "Better",
+    "thinking": "Thinking...",
+    "mateIn": "Mate in {n}",
+    "matedIn": "Mated in {n}"
   }
 }

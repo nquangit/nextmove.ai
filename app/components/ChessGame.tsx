@@ -5,13 +5,14 @@ import { Chessboard } from 'react-chessboard';
 import { Chess, Square } from 'chess.js';
 import { useChessGame, PlayerColor } from '../hooks/useChessGame';
 import { useStockfish, EngineLine } from '../hooks/useStockfish';
-import { useMoveAnalysis, AnalysisSettings } from '../hooks/useMoveAnalysis';
+import { useMoveAnalysis, AnalysisSettings, MoveAnalysis } from '../hooks/useMoveAnalysis';
 import { useChessTimer } from '../hooks/useChessTimer';
 import { useChessSound } from '../hooks/useChessSound';
 import { useBoardAnnotations } from '../hooks/useBoardAnnotations';
 import { useAIChat } from '../hooks/useAIChat';
 import { loadAISettings, getApiKey, AISettings } from '../utils/aiConfig';
 import { useTranslation } from '../contexts/LanguageContext';
+import { pvToSan, formatPawns } from '../utils/chessFormat';
 import { GameControls } from './GameControls';
 import { MoveHistory } from './MoveHistory';
 import { PlayerBar } from './PlayerBar';
@@ -20,6 +21,7 @@ import { ConfirmModal } from './ConfirmModal';
 import { GameOverOverlay } from './GameOverOverlay';
 import { AIChatBox } from './AIChatBox';
 import { APIKeyModal } from './APIKeyModal';
+import { EngineInsights } from './EngineInsights';
 
 interface ChessGameProps {
   config: GameConfig;
@@ -35,27 +37,14 @@ interface PromotionState {
 
 const COACH_LINES = 3;
 const COACH_DEPTH = 14;
+const HINT_ARROW_COLOR = 'rgba(37, 99, 235, 0.8)'; // engine hint: blue, distinct from the coach's arrows
 
-// UCI principal variation -> SAN, so the LLM reads the same notation as the legal move list
-function pvToSan(fen: string, pv: string[]): string {
-  const chess = new Chess(fen);
-  const san: string[] = [];
-  for (const uci of pv) {
-    try {
-      san.push(chess.move({ from: uci.slice(0, 2), to: uci.slice(2, 4), promotion: uci[4] }).san);
-    } catch {
-      break;
-    }
-  }
-  return san.join(' ');
-}
-
+// English on purpose: this text goes to the LLM, not the UI
 function formatLineScore(line: EngineLine): string {
   if (line.isMate) {
     return line.mateIn! > 0 ? `mate in ${line.mateIn}` : `gets mated in ${Math.abs(line.mateIn!)}`;
   }
-  const pawns = line.score / 100;
-  return `${pawns >= 0 ? '+' : ''}${pawns.toFixed(2)}`;
+  return formatPawns(line)!;
 }
 
 export function ChessGame({ config, analysisSettings, onBackToMenu, onNewGame }: ChessGameProps) {
@@ -78,7 +67,8 @@ export function ChessGame({ config, analysisSettings, onBackToMenu, onNewGame }:
   // Two workers: the opponent's search never cancels or delays move analysis / coach lookups
   const engine = useStockfish({ defaultDepth: aiDepth, skillLevel: aiSkill });
   const analyzer = useStockfish({ defaultDepth: analysisSettings.analysisDepth });
-  const isThinking = engine.isThinking;
+  const { getTopLines } = analyzer; // stable callback; the analyzer object itself changes every render
+  const { isThinking, isReady: engineReady, getBestMove, stopCalculation } = engine;
 
   const { playSound } = useChessSound(true);
 
@@ -106,8 +96,10 @@ export function ChessGame({ config, analysisSettings, onBackToMenu, onNewGame }:
   const { fen, turn, isGameOver, status, lastMove, moveHistory, moves, winner, endReason } = gameState;
 
   // Engine facts for the coach: top lines plus the verdict on the last move
+  const analysesRef = useRef<Record<number, MoveAnalysis>>({});
+
   const getEngineContext = useCallback(async (positionFen: string): Promise<string | null> => {
-    const lines = await analyzer.getTopLines(positionFen, COACH_LINES, COACH_DEPTH);
+    const lines = await getTopLines(positionFen, COACH_LINES, COACH_DEPTH);
     if (!lines || lines.length === 0) return null;
 
     const parts = [
@@ -115,17 +107,22 @@ export function ChessGame({ config, analysisSettings, onBackToMenu, onNewGame }:
       ...lines.map((line, i) => `${i + 1}. ${pvToSan(positionFen, line.pv.slice(0, 6))} (${formatLineScore(line)})`),
     ];
 
-    const lastPly = moves.length - 1;
-    const lastAnalysis = analyses[lastPly];
-    if (lastAnalysis && moves[lastPly].after === positionFen) {
-      const best = lastAnalysis.bestMove ? pvToSan(moves[lastPly].before, [lastAnalysis.bestMove]) : null;
-      parts.push(
-        `Last move ${lastAnalysis.move} was rated "${lastAnalysis.rating}" (lost ${lastAnalysis.cpLoss} centipawns)` +
-        (best && best !== lastAnalysis.move ? `; engine preferred ${best}.` : '.')
-      );
+    // Last two plies: the user's move and the opponent's reply. Read from the ref, not state:
+    // the analyzer queue has finished these analyses by now, but React may not have re-rendered yet.
+    if (moves.length > 0 && moves[moves.length - 1].after === positionFen) {
+      for (const ply of [moves.length - 2, moves.length - 1]) {
+        const analysis = ply >= 0 ? analysesRef.current[ply] : undefined;
+        if (!analysis) continue;
+        const who = moves[ply].color === 'w' ? 'White' : 'Black';
+        const best = analysis.bestMove ? pvToSan(moves[ply].before, [analysis.bestMove]) : null;
+        parts.push(
+          `${who}'s move ${analysis.move} was rated "${analysis.rating}" (lost ${analysis.cpLoss} centipawns)` +
+          (best && best !== analysis.move ? `; engine preferred ${best}.` : '.')
+        );
+      }
     }
     return parts.join('\n');
-  }, [analyzer, moves, analyses]);
+  }, [getTopLines, moves]);
 
   const aiTools = useMemo(() => ({
     drawArrow: addArrow,
@@ -193,8 +190,10 @@ export function ChessGame({ config, analysisSettings, onBackToMenu, onNewGame }:
         setBoardSize(Math.min(width - gutter, 640));
         return;
       }
-      // Side panels (~560px) next to the board; keep it square and fit the height
-      const size = Math.min(window.innerWidth - 560, window.innerHeight - 80, 700);
+      // Side panels next to the board (widths match the .chess-game grid in globals.css)
+      const side = width >= 1400 ? 240 + Math.min(520, width * 0.28) : 220 + 320;
+      // Height: navbar + both player bars + gaps take ~230px
+      const size = Math.min(width - side - 64, window.innerHeight - 230, 760);
       setBoardSize(Math.max(350, size));
     };
 
@@ -236,8 +235,12 @@ export function ChessGame({ config, analysisSettings, onBackToMenu, onNewGame }:
       playSound('move');
     }
 
+    // Coach arrows describe the previous position
+    clearAnnotations();
+
     if (analysisSettings.enabled && analysisSettings.autoAnalyze) {
-      analyzeMove(ply, result.before, result.after, result.san, from, to, analyzer.getEvaluation);
+      analyzeMove(ply, result.before, result.after, result.san, from, to, analyzer.getEvaluation)
+        .then(analysis => { if (analysis) analysesRef.current[ply] = analysis; });
     }
 
     if (timerEnabled) {
@@ -245,25 +248,25 @@ export function ChessGame({ config, analysisSettings, onBackToMenu, onNewGame }:
     }
 
     return result;
-  }, [moves.length, makeChessMove, playSound, analysisSettings, analyzeMove, analyzer.getEvaluation, timerEnabled, switchTimerPlayer]);
+  }, [moves.length, makeChessMove, playSound, clearAnnotations, analysisSettings, analyzeMove, analyzer.getEvaluation, timerEnabled, switchTimerPlayer]);
 
   // AI makes a move when it's AI's turn. One request per position: re-renders while the
   // engine is busy must not queue a second search for the same FEN.
   const aiRequestedFenRef = useRef<string | null>(null);
   useEffect(() => {
-    if (!isAiMode || isGameOver || !engine.isReady || turn === humanColor) return;
+    if (!isAiMode || isGameOver || !engineReady || turn === humanColor) return;
     if (aiRequestedFenRef.current === fen) return;
     aiRequestedFenRef.current = fen;
 
     (async () => {
-      const bestMove = await engine.getBestMove(fen);
+      const bestMove = await getBestMove(fen);
       // Random delay for a more natural feel
       await new Promise(resolve => setTimeout(resolve, 300 + Math.random() * 700));
       // The position may have changed meanwhile (undo, rematch, resign)
       if (!bestMove || liveRef.current.fen !== fen || liveRef.current.isGameOver) return;
       makeMove(bestMove.slice(0, 2), bestMove.slice(2, 4), bestMove[4]);
     })();
-  }, [isAiMode, isGameOver, engine, turn, humanColor, fen, makeMove]);
+  }, [isAiMode, isGameOver, engineReady, getBestMove, turn, humanColor, fen, makeMove]);
 
   // Start timer when first move is made
   useEffect(() => {
@@ -281,6 +284,49 @@ export function ChessGame({ config, analysisSettings, onBackToMenu, onNewGame }:
   }, [isGameOver, timerEnabled, pauseTimer]);
 
   const canInteract = isHumanTurn && !isThinking && !isGameOver;
+
+  // Engine hint for the human's turn: best move arrow + top lines (no API key needed)
+  const showHint = analysisSettings.showBestMove && isHumanTurn && !isGameOver;
+  const [hint, setHint] = useState<{ fen: string; lines: EngineLine[] } | null>(null);
+  // Depend on the stable callback, not the `analyzer` object (a new object every render)
+  useEffect(() => {
+    if (!showHint) return;
+    let cancelled = false;
+    getTopLines(fen, COACH_LINES, analysisSettings.analysisDepth).then(lines => {
+      if (!cancelled && lines) setHint({ fen, lines });
+    });
+    return () => { cancelled = true; };
+  }, [showHint, getTopLines, fen, analysisSettings.analysisDepth]);
+  const activeHint = showHint && hint?.fen === fen ? hint : null;
+  const hintMove = activeHint?.lines[0]?.pv[0];
+
+  // The human's most recent move, for the insights panel
+  const lastHumanPly = (() => {
+    for (let ply = moves.length - 1; ply >= 0; ply--) {
+      if (!isAiMode || moves[ply].color === humanColor) return ply;
+    }
+    return -1;
+  })();
+
+  const boardContext = {
+    fen,
+    turn,
+    moveHistory,
+    isCheck: status === 'check',
+    isCheckmate: status === 'checkmate',
+    isStalemate: status === 'stalemate',
+    lastMove: lastMove ?? undefined,
+  };
+
+  // Auto coach: once per position, when it is the human's turn again after a move
+  const autoCoachFenRef = useRef<string | null>(null);
+  useEffect(() => {
+    if (!analysisSettings.autoCoach || !isAssistantMode || !isChatConfigured) return;
+    if (!isHumanTurn || isGameOver || moves.length === 0 || isChatThinking) return;
+    if (autoCoachFenRef.current === fen) return;
+    autoCoachFenRef.current = fen;
+    sendChatMessage(t('aiAssistant.autoPrompt'), boardContext);
+  });
 
   // Handle piece selection for move highlighting
   const handleSquareClick = useCallback(({ square }: { square: string }) => {
@@ -361,17 +407,19 @@ export function ChessGame({ config, analysisSettings, onBackToMenu, onNewGame }:
 
   const handleRematch = useCallback(() => {
     aiRequestedFenRef.current = null;
-    engine.stopCalculation();
+    stopCalculation();
     resetGame(startFen);
     resetTimer();
     clearHistory();
+    analysesRef.current = {};
+    autoCoachFenRef.current = null;
     clearAnnotations();
     clearChatHistory();
-  }, [engine, resetGame, startFen, resetTimer, clearHistory, clearAnnotations, clearChatHistory]);
+  }, [stopCalculation, resetGame, startFen, resetTimer, clearHistory, clearAnnotations, clearChatHistory]);
 
   const handleUndo = useCallback(() => {
     aiRequestedFenRef.current = null;
-    engine.stopCalculation();
+    stopCalculation();
     clearAnnotations();
     if (isAiMode) {
       // While the AI is still to move only the human's last move is taken back
@@ -379,7 +427,7 @@ export function ChessGame({ config, analysisSettings, onBackToMenu, onNewGame }:
     } else {
       undoMove();
     }
-  }, [engine, clearAnnotations, isAiMode, turn, humanColor, undoMove, undoMoves]);
+  }, [stopCalculation, clearAnnotations, isAiMode, turn, humanColor, undoMove, undoMoves]);
 
   // Custom square styles for highlighting
   const customSquareStyles: Record<string, React.CSSProperties> = {};
@@ -434,6 +482,18 @@ export function ChessGame({ config, analysisSettings, onBackToMenu, onNewGame }:
           onUndo={handleUndo}
           onResign={handleResignClick}
         />
+
+        {showHint && (
+          <EngineInsights
+            fen={fen}
+            lines={activeHint?.lines ?? null}
+            lastMove={lastHumanPly >= 0 ? {
+              san: moves[lastHumanPly].san,
+              before: moves[lastHumanPly].before,
+              analysis: analyses[lastHumanPly],
+            } : undefined}
+          />
+        )}
       </div>
 
       {/* Center: Chess Board with Player Bars */}
@@ -465,11 +525,17 @@ export function ChessGame({ config, analysisSettings, onBackToMenu, onNewGame }:
                 ...customSquareStyles,
                 ...getAnnotationStyles(),
               },
-              arrows: arrows.map(a => ({
-                startSquare: a.from,
-                endSquare: a.to,
-                color: a.color || 'green',
-              })),
+              arrows: [
+                ...arrows.map(a => ({
+                  startSquare: a.from,
+                  endSquare: a.to,
+                  color: a.color || 'green',
+                })),
+                // Skip the hint when the coach already drew the same move
+                ...(hintMove && !arrows.some(a => a.from === hintMove.slice(0, 2) && a.to === hintMove.slice(2, 4))
+                  ? [{ startSquare: hintMove.slice(0, 2), endSquare: hintMove.slice(2, 4), color: HINT_ARROW_COLOR }]
+                  : []),
+              ],
               allowDragging: canInteract,
               boardStyle: {
                 borderRadius: '8px',
@@ -550,15 +616,7 @@ export function ChessGame({ config, analysisSettings, onBackToMenu, onNewGame }:
             onSendMessage={sendChatMessage}
             onClearHistory={clearChatHistory}
             onOpenSettings={() => setShowAPIKeyModal(true)}
-            boardContext={{
-              fen,
-              turn,
-              moveHistory,
-              isCheck: status === 'check',
-              isCheckmate: status === 'checkmate',
-              isStalemate: status === 'stalemate',
-              lastMove: lastMove ?? undefined,
-            }}
+            boardContext={boardContext}
           />
         )}
       </div>
