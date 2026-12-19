@@ -4,13 +4,21 @@ import { useState, useCallback, useRef, useEffect } from 'react';
 
 export interface UseStockfishOptions {
   defaultDepth?: number;
+  skillLevel?: number; // UCI "Skill Level" 0-20; omit for full strength
 }
 
 export interface EvaluationResult {
-  score: number;      // Centipawns (positive = white advantage)
+  score: number;      // Centipawns from the side to move's point of view (UCI convention)
   isMate: boolean;    // True if mate sequence found
   mateIn?: number;    // Moves until mate (if isMate)
   bestMove?: string;  // Best move in UCI format
+}
+
+export interface EngineLine {
+  score: number;      // Same convention as EvaluationResult.score
+  isMate: boolean;
+  mateIn?: number;
+  pv: string[];       // Principal variation, UCI moves
 }
 
 export interface UseStockfishReturn {
@@ -19,8 +27,8 @@ export interface UseStockfishReturn {
   error: string | null;
   getBestMove: (fen: string, depth?: number) => Promise<string | null>;
   getEvaluation: (fen: string, depth?: number) => Promise<EvaluationResult | null>;
+  getTopLines: (fen: string, count: number, depth?: number) => Promise<EngineLine[] | null>;
   stopCalculation: () => void;
-  setDepth: (depth: number) => void;
   depth: number;
 }
 
@@ -36,192 +44,161 @@ function isWasmSupported(): boolean {
   }
 }
 
-type ResolveCallback = ((result: EvaluationResult | null) => void) | null;
+const MATE_SCORE = 100000;
+
+// Parses "score cp 34" / "score mate -3" from a UCI info line
+function parseScore(message: string): { score: number; isMate: boolean; mateIn?: number } | null {
+  const m = message.match(/score (cp|mate) (-?\d+)/);
+  if (!m) return null;
+  const value = parseInt(m[2]);
+  if (m[1] === 'cp') return { score: value, isMate: false };
+  return {
+    score: value > 0 ? MATE_SCORE - value : -MATE_SCORE + Math.abs(value),
+    isMate: true,
+    mateIn: value,
+  };
+}
+
+interface PendingSearch {
+  resolve: (lines: EngineLine[] | null, bestMove: string | null) => void;
+  lines: Map<number, EngineLine>;
+}
 
 export function useStockfish(options: UseStockfishOptions = {}): UseStockfishReturn {
-  const { defaultDepth = 10 } = options;
-  
+  const { defaultDepth = 10, skillLevel } = options;
+
   const [isReady, setIsReady] = useState(false);
-  const [isThinking, setIsThinking] = useState(false);
+  const [pendingCount, setPendingCount] = useState(0);
   const [error, setError] = useState<string | null>(null);
-  const [depth, setDepth] = useState(defaultDepth);
-  
+
   const workerRef = useRef<Worker | null>(null);
-  const resolveRef = useRef<ResolveCallback>(null);
-  const lastEvalRef = useRef<{ score: number; isMate: boolean; mateIn?: number }>({ score: 0, isMate: false });
-  const modeRef = useRef<'bestmove' | 'eval'>('bestmove');
-  
+  const currentRef = useRef<PendingSearch | null>(null);
+  // Searches run one at a time; new requests wait instead of cancelling the running one
+  const queueRef = useRef<Promise<unknown>>(Promise.resolve());
+
   // Initialize Stockfish worker
   useEffect(() => {
     if (typeof window === 'undefined') return;
-    
+
     const wasmPath = isWasmSupported() ? '/stockfish.wasm.js' : '/stockfish.js';
-    
+
     try {
       const worker = new Worker(wasmPath);
       workerRef.current = worker;
-      
-      let uciOkReceived = false;
-      
+
       worker.addEventListener('message', (e: MessageEvent) => {
         const message = e.data as string;
-        
-        // Handle UCI initialization
+
         if (message === 'uciok') {
-          uciOkReceived = true;
+          if (skillLevel !== undefined) {
+            worker.postMessage(`setoption name Skill Level value ${skillLevel}`);
+          }
           worker.postMessage('isready');
         }
-        
-        // Engine is ready
+
         if (message === 'readyok') {
-          if (uciOkReceived) {
-            setIsReady(true);
-            setError(null);
+          setIsReady(true);
+          setError(null);
+        }
+
+        const search = currentRef.current;
+        if (!search) return;
+
+        if (message.startsWith('info')) {
+          // Mated positions report "score mate 0" with no pv, so pv is optional
+          const score = parseScore(message);
+          if (score) {
+            const index = parseInt(message.match(/multipv (\d+)/)?.[1] ?? '1');
+            const pv = message.split(' pv ')[1]?.trim().split(' ') ?? [];
+            search.lines.set(index, { ...score, pv });
           }
         }
-        
-        // Parse evaluation info
-        if (message.startsWith('info') && message.includes('score')) {
-          const scoreMatch = message.match(/score (cp|mate) (-?\d+)/);
-          if (scoreMatch) {
-            if (scoreMatch[1] === 'cp') {
-              lastEvalRef.current = {
-                score: parseInt(scoreMatch[2]),
-                isMate: false,
-              };
-            } else if (scoreMatch[1] === 'mate') {
-              const mateIn = parseInt(scoreMatch[2]);
-              lastEvalRef.current = {
-                score: mateIn > 0 ? 100000 - mateIn : -100000 + Math.abs(mateIn),
-                isMate: true,
-                mateIn: mateIn,
-              };
-            }
-          }
-        }
-        
-        // Best move found
+
         if (message.startsWith('bestmove')) {
-          const parts = message.split(' ');
-          const move = parts[1];
-          setIsThinking(false);
-          
-          if (resolveRef.current) {
-            if (modeRef.current === 'eval') {
-              resolveRef.current({
-                ...lastEvalRef.current,
-                bestMove: move,
-              });
-            } else {
-              // Legacy bestmove mode - wrap in EvaluationResult
-              resolveRef.current({
-                score: lastEvalRef.current.score,
-                isMate: lastEvalRef.current.isMate,
-                mateIn: lastEvalRef.current.mateIn,
-                bestMove: move,
-              });
-            }
-            resolveRef.current = null;
-          }
+          const move = message.split(' ')[1];
+          currentRef.current = null;
+          const lines = [...search.lines.entries()].sort((a, b) => a[0] - b[0]).map(([, l]) => l);
+          search.resolve(lines, move && move !== '(none)' ? move : null);
         }
       });
-      
+
       worker.addEventListener('error', (e) => {
         setError(`Stockfish error: ${e.message}`);
         setIsReady(false);
-        setIsThinking(false);
-        
-        if (resolveRef.current) {
-          resolveRef.current(null);
-          resolveRef.current = null;
-        }
+        currentRef.current?.resolve(null, null);
+        currentRef.current = null;
       });
-      
-      // Start UCI protocol
+
       worker.postMessage('uci');
-      
     } catch (err) {
       setError(`Failed to initialize Stockfish: ${err}`);
     }
-    
+
     return () => {
-      if (workerRef.current) {
-        workerRef.current.terminate();
-        workerRef.current = null;
-      }
+      currentRef.current?.resolve(null, null);
+      currentRef.current = null;
+      workerRef.current?.terminate();
+      workerRef.current = null;
     };
-  }, []);
-  
-  const getBestMove = useCallback(async (fen: string, moveDepth?: number): Promise<string | null> => {
-    if (!workerRef.current || !isReady) {
-      return null;
-    }
-    
-    // Cancel any pending calculation
-    if (resolveRef.current) {
-      workerRef.current.postMessage('stop');
-      resolveRef.current(null);
-    }
-    
-    modeRef.current = 'bestmove';
-    lastEvalRef.current = { score: 0, isMate: false };
-    
-    return new Promise((resolve) => {
-      resolveRef.current = (result) => resolve(result?.bestMove || null);
-      setIsThinking(true);
-      
-      const worker = workerRef.current!;
-      worker.postMessage('ucinewgame');
-      worker.postMessage(`position fen ${fen}`);
-      worker.postMessage(`go depth ${moveDepth ?? depth}`);
-    });
-  }, [isReady, depth]);
-  
-  const getEvaluation = useCallback(async (fen: string, evalDepth?: number): Promise<EvaluationResult | null> => {
-    if (!workerRef.current || !isReady) {
-      return null;
-    }
-    
-    // Cancel any pending calculation
-    if (resolveRef.current) {
-      workerRef.current.postMessage('stop');
-      resolveRef.current(null);
-    }
-    
-    modeRef.current = 'eval';
-    lastEvalRef.current = { score: 0, isMate: false };
-    
-    return new Promise((resolve) => {
-      resolveRef.current = resolve;
-      setIsThinking(true);
-      
-      const worker = workerRef.current!;
-      worker.postMessage('ucinewgame');
-      worker.postMessage(`position fen ${fen}`);
-      worker.postMessage(`go depth ${evalDepth ?? depth}`);
-    });
-  }, [isReady, depth]);
-  
-  const stopCalculation = useCallback(() => {
-    if (workerRef.current) {
-      workerRef.current.postMessage('stop');
-      setIsThinking(false);
-      
-      if (resolveRef.current) {
-        resolveRef.current(null);
-        resolveRef.current = null;
+  }, [skillLevel]);
+
+  // Queue one search; resolves with all MultiPV lines and the best move
+  const search = useCallback((fen: string, depth: number, multiPv: number) => {
+    const run = () => new Promise<{ lines: EngineLine[] | null; bestMove: string | null }>((resolve) => {
+      const worker = workerRef.current;
+      if (!worker) {
+        resolve({ lines: null, bestMove: null });
+        return;
       }
-    }
+      currentRef.current = {
+        lines: new Map(),
+        resolve: (lines, bestMove) => resolve({ lines, bestMove }),
+      };
+      worker.postMessage(`setoption name MultiPV value ${multiPv}`);
+      worker.postMessage(`position fen ${fen}`);
+      worker.postMessage(`go depth ${depth}`);
+    });
+
+    setPendingCount(c => c + 1);
+    const result = queueRef.current.then(run);
+    queueRef.current = result;
+    return result.finally(() => setPendingCount(c => c - 1));
   }, []);
-  
+
+  const getBestMove = useCallback(async (fen: string, moveDepth?: number): Promise<string | null> => {
+    if (!isReady) return null;
+    const { bestMove } = await search(fen, moveDepth ?? defaultDepth, 1);
+    return bestMove;
+  }, [isReady, search, defaultDepth]);
+
+  const getEvaluation = useCallback(async (fen: string, evalDepth?: number): Promise<EvaluationResult | null> => {
+    if (!isReady) return null;
+    const { lines, bestMove } = await search(fen, evalDepth ?? defaultDepth, 1);
+    if (!lines) return null;
+    // No lines: no score reported (e.g. stalemate), treat as level
+    const top = lines[0] ?? { score: 0, isMate: false };
+    return { score: top.score, isMate: top.isMate, mateIn: top.mateIn, bestMove: bestMove ?? undefined };
+  }, [isReady, search, defaultDepth]);
+
+  const getTopLines = useCallback(async (fen: string, count: number, evalDepth?: number): Promise<EngineLine[] | null> => {
+    if (!isReady) return null;
+    const { lines } = await search(fen, evalDepth ?? defaultDepth, count);
+    return lines;
+  }, [isReady, search, defaultDepth]);
+
+  // Ends the running search early; it still resolves with what it found so far
+  const stopCalculation = useCallback(() => {
+    workerRef.current?.postMessage('stop');
+  }, []);
+
   return {
     isReady,
-    isThinking,
+    isThinking: pendingCount > 0,
     error,
     getBestMove,
     getEvaluation,
+    getTopLines,
     stopCalculation,
-    setDepth,
-    depth,
+    depth: defaultDepth,
   };
 }

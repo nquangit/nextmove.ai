@@ -54,7 +54,9 @@
     "blackToMove": "Đen đi",
     "check": "Chiếu vua",
     "you": "Bạn",
-    "stockfishAI": "Stockfish AI"
+    "stockfishAI": "Stockfish AI",
+    "promoteTo": "Phong cấp tốt thành:",
+    "waitingForConfig": "Chọn chế độ chơi để bắt đầu..."
   },
   "gameOver": {
     "victory": "Chiến thắng!",
@@ -76,7 +78,8 @@
     "newGame": "Ván mới?",
     "newGameMessage": "Ván đấu hiện tại sẽ bị hủy. Bạn có muốn bắt đầu ván mới?",
     "resignGame": "Đầu hàng?",
-    "resignMessage": "Bạn có chắc muốn đầu hàng? Bạn sẽ thua ván này."
+    "resignMessage": "Bạn có chắc muốn đầu hàng? Bạn sẽ thua ván này.",
+    "continuePlaying": "Tiếp tục chơi"
   },
   "moveHistory": {
     "title": "Lịch sử",
@@ -104,14 +107,25 @@
   "aiAssistant": {
     "title": "Huấn luyện AI",
     "settings": "Cài đặt AI",
+    "close": "Đóng",
+    "provider": "Nhà cung cấp",
     "model": "Mô hình",
+    "baseUrl": "URL cơ sở",
     "apiKey": "Khóa API",
     "keyConfigured": "Đã cấu hình",
     "clearKey": "Xóa",
-    "enterKey": "Nhập khóa API Gemini",
-    "getKey": "Lấy khóa API từ Google AI Studio",
+    "enterKey": "Nhập khóa API",
+    "showKey": "Hiện khóa API",
+    "hideKey": "Ẩn khóa API",
+    "rememberKey": "Nhớ khóa trên thiết bị này",
+    "getKey": "Lấy khóa API",
+    "loadModels": "Tải danh sách model",
+    "modelsLoaded": "Đã tải danh sách model",
     "testKey": "Kiểm tra",
+    "testSuccess": "Kết nối thành công",
+    "testFailed": "Kết nối thất bại",
     "saveKey": "Lưu",
+    "keyWarning": "Khóa được lưu dạng văn bản trong trình duyệt và gửi thẳng tới nhà cung cấp. Gói miễn phí có thể dùng dữ liệu để huấn luyện.",
     "configure": "Cấu hình",
     "setupPrompt": "Cấu hình khóa API để bật huấn luyện viên AI",
     "emptyState": "Hỏi tôi bất cứ điều gì về thế cờ!",
@@ -128,15 +142,13 @@
       "explainShort": "Giải thích",
       "opening": "Đây là khai cuộc gì?",
       "openingShort": "Khai cuộc"
+    },
+    "errors": {
+      "auth": "Khóa API không hợp lệ hoặc không có quyền truy cập.",
+      "quota": "Hết hạn mức của model/provider này. Thử model hoặc provider khác.",
+      "model": "Model không tồn tại hoặc không được nhà cung cấp hỗ trợ.",
+      "network": "Không thể kết nối tới nhà cung cấp. Kiểm tra mạng và Base URL.",
+      "unknown": "Đã xảy ra lỗi không xác định khi gọi AI."
     }
-  },
-  "live": {
-    "title": "Gemini Live",
-    "connected": "Đã kết nối",
-    "disconnected": "Ngắt kết nối",
-    "speaking": "Đang nói",
-    "listening": "Đang nghe",
-    "readyToConnect": "Sẵn sàng kết nối",
-    "endSession": "Kết thúc"
   }
 }

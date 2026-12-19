@@ -9,12 +9,15 @@ import { Settings } from '../components/Settings';
 import { ConfirmModal } from '../components/ConfirmModal';
 import { DelayedContent } from '../components/DelayedContent';
 import { useMoveAnalysis } from '../hooks/useMoveAnalysis';
+import { useTranslation } from '../contexts/LanguageContext';
 
 export default function PlayPage() {
   const router = useRouter();
+  const { t } = useTranslation();
   const searchParams = useSearchParams();
   
   const [gameConfig, setGameConfig] = useState<GameConfig | null>(null);
+  const [gameId, setGameId] = useState(0);
   const [showModeModal, setShowModeModal] = useState(true);
   const [showSettings, setShowSettings] = useState(false);
   const [showConfirmNewGame, setShowConfirmNewGame] = useState(false);
@@ -44,7 +47,7 @@ export default function PlayPage() {
         mode: 'ai',
         humanColor: 'w',
         aiDepth: 10,
-        timeControl: { name: 'Rapid', initialTime: 600000, increment: 0 },
+        timeControl: { name: 'Rapid', initialTime: 600, increment: 0 },
       });
       setShowModeModal(false);
     }
@@ -52,6 +55,8 @@ export default function PlayPage() {
 
   const handleStartGame = (config: GameConfig) => {
     setGameConfig(config);
+    // A new key remounts ChessGame so the board, clocks and engines start fresh
+    setGameId(id => id + 1);
     setShowModeModal(false);
   };
 
@@ -70,13 +75,6 @@ export default function PlayPage() {
 
   const handleBackToMenu = () => {
     router.push('/');
-  };
-
-  const handleRematch = () => {
-    // Keep same config
-    if (gameConfig) {
-      setGameConfig({ ...gameConfig });
-    }
   };
 
   const handleCloseModal = () => {
@@ -99,15 +97,16 @@ export default function PlayPage() {
       
       <main className="main-content">
         {gameConfig ? (
-          <ChessGame 
-            config={gameConfig} 
+          <ChessGame
+            key={gameId}
+            config={gameConfig}
+            analysisSettings={analysisSettings}
             onBackToMenu={handleBackToMenu}
             onNewGame={handleNewGame}
-            onResignComplete={() => setShowModeModal(true)}
           />
         ) : (
           <div className="waiting-for-game">
-            <p>Select game options to start playing...</p>
+            <p>{t('game.waitingForConfig')}</p>
           </div>
         )}
       </main>
@@ -129,10 +128,10 @@ export default function PlayPage() {
       
       {showConfirmNewGame && (
         <ConfirmModal
-          title="Start New Game?"
-          message="Your current game will be abandoned. Are you sure you want to start a new game?"
-          confirmText="New Game"
-          cancelText="Continue Playing"
+          title={t('confirm.newGame')}
+          message={t('confirm.newGameMessage')}
+          confirmText={t('common.newGame')}
+          cancelText={t('confirm.continuePlaying')}
           variant="warning"
           onConfirm={handleConfirmNewGame}
           onCancel={() => setShowConfirmNewGame(false)}

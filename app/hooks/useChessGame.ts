@@ -28,6 +28,7 @@ export interface GameState {
   status: GameStatus;
   lastMove: { from: string; to: string } | null;
   moveHistory: string[];
+  moves: Move[]; // verbose history, same order as moveHistory
   inCheck: boolean;
   winner: PlayerColor | null;
   endReason: GameEndReason | null;
@@ -81,16 +82,9 @@ export function useChessGame(options: UseChessGameOptions = {}): UseChessGameRet
     void updateCounter;
     
     const history = game.history();
-    const lastMoveNotation = history[history.length - 1];
-    let lastMove: { from: string; to: string } | null = null;
-    
-    if (history.length > 0) {
-      const moves = game.history({ verbose: true });
-      const last = moves[moves.length - 1];
-      if (last) {
-        lastMove = { from: last.from, to: last.to };
-      }
-    }
+    const moves = game.history({ verbose: true });
+    const last = moves[moves.length - 1];
+    const lastMove = last ? { from: last.from, to: last.to } : null;
     
   // Check for manual game end (resignation/timeout)
     if (manualGameEnd) {
@@ -102,6 +96,7 @@ export function useChessGame(options: UseChessGameOptions = {}): UseChessGameRet
         status: manualGameEnd.status,
         lastMove,
         moveHistory: history,
+        moves,
         inCheck: game.inCheck(),
         winner: manualGameEnd.winner,
         endReason: manualGameEnd.status,
@@ -134,6 +129,7 @@ export function useChessGame(options: UseChessGameOptions = {}): UseChessGameRet
       status,
       lastMove,
       moveHistory: history,
+      moves,
       inCheck: game.inCheck(),
       winner,
       endReason,

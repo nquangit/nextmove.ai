@@ -54,7 +54,9 @@
     "blackToMove": "Black to move",
     "check": "Check",
     "you": "You",
-    "stockfishAI": "Stockfish AI"
+    "stockfishAI": "Stockfish AI",
+    "promoteTo": "Promote pawn to:",
+    "waitingForConfig": "Select game options to start playing..."
   },
   "gameOver": {
     "victory": "Victory!",
@@ -76,7 +78,8 @@
     "newGame": "Start New Game?",
     "newGameMessage": "Your current game will be abandoned. Are you sure you want to start a new game?",
     "resignGame": "Resign Game?",
-    "resignMessage": "Are you sure you want to resign? You will lose this game."
+    "resignMessage": "Are you sure you want to resign? You will lose this game.",
+    "continuePlaying": "Continue playing"
   },
   "moveHistory": {
     "title": "Move History",
@@ -104,14 +107,25 @@
   "aiAssistant": {
     "title": "AI Coach",
     "settings": "AI Settings",
+    "close": "Close",
+    "provider": "Provider",
     "model": "Model",
+    "baseUrl": "Base URL",
     "apiKey": "API Key",
     "keyConfigured": "Key configured",
     "clearKey": "Clear",
-    "enterKey": "Enter your Gemini API key",
-    "getKey": "Get API key from Google AI Studio",
+    "enterKey": "Enter API key",
+    "showKey": "Show API key",
+    "hideKey": "Hide API key",
+    "rememberKey": "Remember key on this device",
+    "getKey": "Get API key",
+    "loadModels": "Load model list",
+    "modelsLoaded": "Model list loaded",
     "testKey": "Test",
+    "testSuccess": "Connection successful",
+    "testFailed": "Connection failed",
     "saveKey": "Save",
+    "keyWarning": "The key is stored as plain text in this browser and sent directly to the provider. Free tiers may use data for training.",
     "configure": "Configure",
     "setupPrompt": "Configure your API key to enable the AI coach",
     "emptyState": "Ask me anything about your position!",
@@ -128,15 +142,13 @@
       "explainShort": "Explain",
       "opening": "What opening is this?",
       "openingShort": "Opening"
+    },
+    "errors": {
+      "auth": "The API key is invalid or does not have access.",
+      "quota": "This model/provider quota is exhausted. Try another model or provider.",
+      "model": "The model does not exist or is not supported by the provider.",
+      "network": "Could not connect to the provider. Check your network and Base URL.",
+      "unknown": "An unknown error occurred while contacting the AI provider."
     }
-  },
-  "live": {
-    "title": "Gemini Live",
-    "connected": "Connected",
-    "disconnected": "Disconnected",
-    "speaking": "Speaking",
-    "listening": "Listening",
-    "readyToConnect": "Ready to Connect",
-    "endSession": "End Session"
   }
 }

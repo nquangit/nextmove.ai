@@ -1,18 +1,17 @@
 'use client';
 
-import { useState, useCallback, useEffect, useRef } from 'react';
+import { useState, useCallback, useEffect, useRef, useMemo } from 'react';
 import { Chessboard } from 'react-chessboard';
-import { Square } from 'chess.js';
-import { toJpeg } from 'html-to-image';
+import { Chess, Square } from 'chess.js';
 import { useChessGame, PlayerColor } from '../hooks/useChessGame';
-import { useStockfish } from '../hooks/useStockfish';
-import { useMoveAnalysis } from '../hooks/useMoveAnalysis';
+import { useStockfish, EngineLine } from '../hooks/useStockfish';
+import { useMoveAnalysis, AnalysisSettings } from '../hooks/useMoveAnalysis';
 import { useChessTimer } from '../hooks/useChessTimer';
 import { useChessSound } from '../hooks/useChessSound';
 import { useBoardAnnotations } from '../hooks/useBoardAnnotations';
-import { useLiveGemini } from '../hooks/useLiveGemini';
-import { useGeminiChat, BoardContext, GeminiSettings, toolDeclarations, SYSTEM_PROMPT } from '../hooks/useGeminiChat';
-import { useSecureStorage } from '../hooks/useSecureStorage';
+import { useAIChat } from '../hooks/useAIChat';
+import { loadAISettings, getApiKey, AISettings } from '../utils/aiConfig';
+import { useTranslation } from '../contexts/LanguageContext';
 import { GameControls } from './GameControls';
 import { MoveHistory } from './MoveHistory';
 import { PlayerBar } from './PlayerBar';
@@ -24,9 +23,9 @@ import { APIKeyModal } from './APIKeyModal';
 
 interface ChessGameProps {
   config: GameConfig;
+  analysisSettings: AnalysisSettings;
   onBackToMenu: () => void;
   onNewGame: () => void;
-  onResignComplete?: () => void;
 }
 
 interface PromotionState {
@@ -34,11 +33,37 @@ interface PromotionState {
   to: string;
 }
 
-export function ChessGame({ config, onBackToMenu, onNewGame, onResignComplete }: ChessGameProps) {
-  const { mode, humanColor, aiDepth, timeControl } = config;
+const COACH_LINES = 3;
+const COACH_DEPTH = 14;
+
+// UCI principal variation -> SAN, so the LLM reads the same notation as the legal move list
+function pvToSan(fen: string, pv: string[]): string {
+  const chess = new Chess(fen);
+  const san: string[] = [];
+  for (const uci of pv) {
+    try {
+      san.push(chess.move({ from: uci.slice(0, 2), to: uci.slice(2, 4), promotion: uci[4] }).san);
+    } catch {
+      break;
+    }
+  }
+  return san.join(' ');
+}
+
+function formatLineScore(line: EngineLine): string {
+  if (line.isMate) {
+    return line.mateIn! > 0 ? `mate in ${line.mateIn}` : `gets mated in ${Math.abs(line.mateIn!)}`;
+  }
+  const pawns = line.score / 100;
+  return `${pawns >= 0 ? '+' : ''}${pawns.toFixed(2)}`;
+}
+
+export function ChessGame({ config, analysisSettings, onBackToMenu, onNewGame }: ChessGameProps) {
+  const { t } = useTranslation();
+  const { mode, humanColor, aiDepth, aiSkill, timeControl } = config;
   const isAiMode = mode === 'ai' || mode === 'assistant';
   const isAssistantMode = mode === 'assistant';
-  
+
   const {
     gameState,
     makeMove: makeChessMove,
@@ -49,90 +74,65 @@ export function ChessGame({ config, onBackToMenu, onNewGame, onResignComplete }:
     resignGame,
     terminateGame,
   } = useChessGame();
-  
-  const {
-    isReady: stockfishReady,
-    isThinking,
-    error: stockfishError,
-    getBestMove,
-    getEvaluation,
-  } = useStockfish({ defaultDepth: aiDepth });
-  
+
+  // Two workers: the opponent's search never cancels or delays move analysis / coach lookups
+  const engine = useStockfish({ defaultDepth: aiDepth, skillLevel: aiSkill });
+  const analyzer = useStockfish({ defaultDepth: analysisSettings.analysisDepth });
+  const isThinking = engine.isThinking;
+
   const { playSound } = useChessSound(true);
-  
+
   const {
     lastMoveRating,
     analyzeMove,
-    moveHistory: analysisHistory,
-    settings: analysisSettings,
+    analyses,
     clearHistory,
-  } = useMoveAnalysis();
-  
+  } = useMoveAnalysis(analysisSettings);
+
   // Board annotations for AI suggestions
   const {
     arrows,
-    highlights,
     addArrow,
     addHighlight,
     clearAll: clearAnnotations,
-    getCustomArrows,
     getCustomSquareStyles: getAnnotationStyles,
   } = useBoardAnnotations();
-  
-  // AI Chat state
-  const { retrieveAndDecrypt, hasStoredKey } = useSecureStorage();
-  const [geminiApiKey, setGeminiApiKey] = useState<string | null>(null);
-  const [geminiSettings, setGeminiSettings] = useState<GeminiSettings>({ model: 'gemini-2.5-flash' });
+
+  // AI coach state (ChessGame only mounts client-side, after a mode is picked)
+  const [aiSettings, setAiSettings] = useState<AISettings>(() => loadAISettings());
+  const [aiApiKey, setAiApiKey] = useState<string | null>(() => getApiKey(loadAISettings().providerId));
   const [showAPIKeyModal, setShowAPIKeyModal] = useState(false);
-  const [isLiveMode, setIsLiveMode] = useState(false);
 
-  // Volume ref for visualizer (avoids re-renders)
-  const volumeRef = useRef<number>(0);
-  const handleVolumeChange = useCallback((level: number) => {
-    volumeRef.current = level;
-  }, []);
+  const { fen, turn, isGameOver, status, lastMove, moveHistory, moves, winner, endReason } = gameState;
 
-  // Live API Hook
-  const liveGemini = useLiveGemini({
-    apiKey: geminiApiKey,
-    model: 'gemini-2.5-flash-native-audio-preview-09-2025',
-    onToolCall: async (name, args) => {
-        console.log('Live Tool Call:', name, args);
-        if (name === 'drawArrow') {
-            const { from, to, color } = args;
-            console.log('Drawing arrow:', from, to, color);
-            addArrow(from as string, to as string, color as string);
-        } else if (name === 'highlightSquare') {
-            addHighlight(args.square as string, args.color as string);
-        } else if (name === 'clearAnnotations') {
-            clearAnnotations();
-        } else if (name === 'movePiece') {
-            // makeChessMove logic if approved
-        }
-    },
-    systemInstruction: SYSTEM_PROMPT,
-    tools: toolDeclarations as any,
-    onVolumeChange: handleVolumeChange
-  });
+  // Engine facts for the coach: top lines plus the verdict on the last move
+  const getEngineContext = useCallback(async (positionFen: string): Promise<string | null> => {
+    const lines = await analyzer.getTopLines(positionFen, COACH_LINES, COACH_DEPTH);
+    if (!lines || lines.length === 0) return null;
 
+    const parts = [
+      `Stockfish top lines (depth ${COACH_DEPTH}, scores in pawns from the side to move's view):`,
+      ...lines.map((line, i) => `${i + 1}. ${pvToSan(positionFen, line.pv.slice(0, 6))} (${formatLineScore(line)})`),
+    ];
 
+    const lastPly = moves.length - 1;
+    const lastAnalysis = analyses[lastPly];
+    if (lastAnalysis && moves[lastPly].after === positionFen) {
+      const best = lastAnalysis.bestMove ? pvToSan(moves[lastPly].before, [lastAnalysis.bestMove]) : null;
+      parts.push(
+        `Last move ${lastAnalysis.move} was rated "${lastAnalysis.rating}" (lost ${lastAnalysis.cpLoss} centipawns)` +
+        (best && best !== lastAnalysis.move ? `; engine preferred ${best}.` : '.')
+      );
+    }
+    return parts.join('\n');
+  }, [analyzer, moves, analyses]);
 
-  const toggleLiveMode = useCallback(() => {
-      setIsLiveMode(prev => !prev);
-  }, []);
-  
-  // Load API key on mount
-  useEffect(() => {
-    const loadApiKey = async () => {
-      if (hasStoredKey()) {
-        const key = await retrieveAndDecrypt();
-        if (key) setGeminiApiKey(key);
-      }
-    };
-    loadApiKey();
-  }, [hasStoredKey, retrieveAndDecrypt]);
-  
-  // Gemini chat hook
+  const aiTools = useMemo(() => ({
+    drawArrow: addArrow,
+    highlightSquare: addHighlight,
+    clearAnnotations,
+  }), [addArrow, addHighlight, clearAnnotations]);
+
   const {
     messages: chatMessages,
     isThinking: isChatThinking,
@@ -140,23 +140,23 @@ export function ChessGame({ config, onBackToMenu, onNewGame, onResignComplete }:
     sendMessage: sendChatMessage,
     clearHistory: clearChatHistory,
     isConfigured: isChatConfigured,
-  } = useGeminiChat(geminiApiKey, geminiSettings, {
-    drawArrow: addArrow,
-    highlightSquare: addHighlight,
-    clearAnnotations,
+  } = useAIChat({
+    settings: aiSettings,
+    apiKey: aiApiKey,
+    tools: aiTools,
+    getEngineContext,
   });
-  
+
   const [selectedSquare, setSelectedSquare] = useState<Square | null>(null);
   const [legalMoves, setLegalMoves] = useState<string[]>([]);
   const [promotionPending, setPromotionPending] = useState<PromotionState | null>(null);
-  const [isAnalyzing, setIsAnalyzing] = useState(false);
   const [showResignConfirm, setShowResignConfirm] = useState(false);
-  
+
   // Chess timer
   const handleTimeExpired = useCallback((player: PlayerColor) => {
     terminateGame('timeout', player);
   }, [terminateGame]);
-  
+
   const {
     timerState,
     startTimer,
@@ -171,68 +171,18 @@ export function ChessGame({ config, onBackToMenu, onNewGame, onResignComplete }:
     increment: timeControl.increment,
     onTimeExpired: handleTimeExpired,
   });
-  
-  const { fen, pgn, turn, isGameOver, status, lastMove, moveHistory, winner, endReason } = gameState;
-  const previousFenRef = useRef<string>(fen);
-  
+
   const isHumanTurn = !isAiMode || turn === humanColor;
 
-  // Keep AI updated with board state changes in Live Mode
+  // Latest position for async callbacks (the AI's search resolves after renders)
+  const liveRef = useRef({ fen, isGameOver });
   useEffect(() => {
-    if (isLiveMode && liveGemini.isConnected) {
-        const captureAndSend = async () => {
-             // Clear prev annotations
-             clearAnnotations();
+    liveRef.current = { fen, isGameOver };
+  }, [fen, isGameOver]);
 
-             const lastMoveColor = turn === 'w' ? 'Black' : 'White';
-             const lastMoveString = lastMove ? `${lastMove.from}${lastMove.to}` : 'None';
-             
-             // Capture Board Image
-             try {
-                const boardElement = document.getElementById('chessboard-container');
-                console.log('Board Element:', boardElement);
-                if (boardElement) {
-                    const dataUrl = await toJpeg(boardElement, {
-                        quality: 0.6,
-                        // Ensure we capture the whole board
-                        width: boardElement.offsetWidth,
-                        height: boardElement.offsetHeight
-                    });
-                    const base64Image = dataUrl.split(',')[1];
-                    console.log('Sending Live Context Image');
-                    liveGemini.sendImage(base64Image, 'image/jpeg');
-                }
-             } catch (err) {
-                 console.error('Failed to capture board:', err);
-             }
-
-             // Only send text prompt (which triggers AI response) on USER's turn
-             if (turn === humanColor) {
-                  // User's turn - Send analysis request
-                  const contextMessage = `SYSTEM_UPDATE: Opponent (${lastMoveColor}) moved ${lastMoveString}. Current PGN: ${pgn}. 
-                  I have sent you a screenshot of the current board. Please ANALYZE the opponent's move (explain threats/intent) and suggest the best counter-moves for ${turn === 'w' ? 'White' : 'Black'}.`;
-                  
-                  console.log('Sending Live Context Update:', contextMessage);
-                  liveGemini.sendText(contextMessage);
-             }
-             // On AI turn: We sent the image via realtimeInput (silent), no text = no response triggered
-        };
-        captureAndSend();
-    }
-  }, [fen, pgn, turn, isLiveMode, liveGemini.isConnected, liveGemini.sendText, liveGemini.sendImage, humanColor, lastMove, clearAnnotations]);
-
-  // Effect to toggle connection
-  useEffect(() => {
-    if (isLiveMode && !liveGemini.isConnected && !liveGemini.isRecording && !liveGemini.error) {
-        liveGemini.connect();
-    } else if (!isLiveMode && liveGemini.isConnected) {
-        liveGemini.disconnect();
-    }
-  }, [isLiveMode, liveGemini]);
-  
   // Responsive board size - fills available height
   const [boardSize, setBoardSize] = useState(520);
-  
+
   useEffect(() => {
     const updateBoardSize = () => {
       // Available width accounting for side panels (~500px total + gaps)
@@ -243,7 +193,7 @@ export function ChessGame({ config, onBackToMenu, onNewGame, onResignComplete }:
       const size = Math.min(availableWidth, availableHeight, 700);
       setBoardSize(Math.max(350, size));
     };
-    
+
     updateBoardSize();
     window.addEventListener('resize', updateBoardSize);
     return () => window.removeEventListener('resize', updateBoardSize);
@@ -254,92 +204,63 @@ export function ChessGame({ config, onBackToMenu, onNewGame, onResignComplete }:
     const handleBeforeUnload = (e: BeforeUnloadEvent) => {
       if (!isGameOver && moveHistory.length > 0) {
         e.preventDefault();
-        e.returnValue = 'You have an active game in progress. Are you sure you want to leave?';
-        return e.returnValue;
       }
     };
 
     window.addEventListener('beforeunload', handleBeforeUnload);
     return () => window.removeEventListener('beforeunload', handleBeforeUnload);
   }, [isGameOver, moveHistory.length]);
-  
+
   // Wrapped makeMove that triggers analysis
-  const makeMove = useCallback(async (from: string, to: string, promotion?: string) => {
-    const fenBefore = gameState.fen;
-    const movingColor = gameState.turn;
-    
+  const makeMove = useCallback((from: string, to: string, promotion?: string) => {
+    const ply = moves.length;
     const result = makeChessMove(from, to, promotion);
-    
+    if (!result) return null;
+
     // Play appropriate sound based on move type
-    if (result) {
-      if (result.san.includes('#')) {
-        playSound('gameEnd'); // Checkmate
-      } else if (result.san.includes('+')) {
-        playSound('check');
-      } else if (result.san.includes('O-O')) {
-        playSound('castle');
-      } else if (result.san.includes('=')) {
-        playSound('promote');
-      } else if (result.captured) {
-        playSound('capture');
-      } else {
-        playSound('move');
-      }
+    if (result.san.includes('#')) {
+      playSound('gameEnd');
+    } else if (result.san.includes('+')) {
+      playSound('check');
+    } else if (result.san.includes('O-O')) {
+      playSound('castle');
+    } else if (result.san.includes('=')) {
+      playSound('promote');
+    } else if (result.captured) {
+      playSound('capture');
+    } else {
+      playSound('move');
     }
-    
-    if (result && analysisSettings.enabled && analysisSettings.autoAnalyze && stockfishReady) {
-      setIsAnalyzing(true);
-      // Get the new FEN after the move
-      // We need to wait a tick for the state to update
-      setTimeout(async () => {
-        try {
-          await analyzeMove(
-            fenBefore,
-            gameState.fen,
-            result.san,
-            from,
-            to,
-            movingColor === 'w',
-            getEvaluation
-          );
-        } catch (e) {
-          console.error('Analysis failed:', e);
-        }
-        setIsAnalyzing(false);
-      }, 50);
+
+    if (analysisSettings.enabled && analysisSettings.autoAnalyze) {
+      analyzeMove(ply, result.before, result.after, result.san, from, to, analyzer.getEvaluation);
     }
-    
-    // Switch timer after move
-    if (result && timerEnabled) {
+
+    if (timerEnabled) {
       switchTimerPlayer(true);
     }
-    
+
     return result;
-  }, [gameState.fen, gameState.turn, makeChessMove, analysisSettings, stockfishReady, analyzeMove, getEvaluation, timerEnabled, switchTimerPlayer, playSound]);
-  
-  // AI makes a move when it's AI's turn
+  }, [moves.length, makeChessMove, playSound, analysisSettings, analyzeMove, analyzer.getEvaluation, timerEnabled, switchTimerPlayer]);
+
+  // AI makes a move when it's AI's turn. One request per position: re-renders while the
+  // engine is busy must not queue a second search for the same FEN.
+  const aiRequestedFenRef = useRef<string | null>(null);
   useEffect(() => {
-    if (!isAiMode || isGameOver || !stockfishReady || isThinking || isAnalyzing) return;
-    if (turn === humanColor) return;
-    
-    const makeAiMove = async () => {
-      const bestMove = await getBestMove(fen);
-      if (bestMove && bestMove.length >= 4) {
-        // Add random delay after getting best move for more natural feel
-        const randomDelay = 300 + Math.random() * 700; // 300-1000ms
-        await new Promise(resolve => setTimeout(resolve, randomDelay));
-        
-        const from = bestMove.substring(0, 2);
-        const to = bestMove.substring(2, 4);
-        const promotion = bestMove.length > 4 ? bestMove[4] : undefined;
-        makeMove(from, to, promotion);
-      }
-    };
-    
-    const timer = setTimeout(makeAiMove, 200);
-    return () => clearTimeout(timer);
-  }, [isAiMode, isGameOver, stockfishReady, isThinking, isAnalyzing, turn, humanColor, fen, getBestMove, makeMove]);
-  
+    if (!isAiMode || isGameOver || !engine.isReady || turn === humanColor) return;
+    if (aiRequestedFenRef.current === fen) return;
+    aiRequestedFenRef.current = fen;
+
+    (async () => {
+      const bestMove = await engine.getBestMove(fen);
+      // Random delay for a more natural feel
+      await new Promise(resolve => setTimeout(resolve, 300 + Math.random() * 700));
+      // The position may have changed meanwhile (undo, rematch, resign)
+      if (!bestMove || liveRef.current.fen !== fen || liveRef.current.isGameOver) return;
+      makeMove(bestMove.slice(0, 2), bestMove.slice(2, 4), bestMove[4]);
+    })();
+  }, [isAiMode, isGameOver, engine, turn, humanColor, fen, makeMove]);
+
   // Start timer when first move is made
   useEffect(() => {
     if (timerEnabled && moveHistory.length === 1 && !timerState.isRunning) {
@@ -347,50 +268,47 @@ export function ChessGame({ config, onBackToMenu, onNewGame, onResignComplete }:
       startTimer();
     }
   }, [timerEnabled, moveHistory.length, timerState.isRunning, setActivePlayer, startTimer]);
-  
+
   // Pause timer on game over
   useEffect(() => {
     if (isGameOver && timerEnabled) {
       pauseTimer();
     }
   }, [isGameOver, timerEnabled, pauseTimer]);
-  
+
+  const canInteract = isHumanTurn && !isThinking && !isGameOver;
+
   // Handle piece selection for move highlighting
-  // eslint-disable-next-line @typescript-eslint/no-explicit-any
-  const handleSquareClick = useCallback(({ square }: { piece?: any; square: string }) => {
-    if (!isHumanTurn || isThinking || isGameOver || isAnalyzing) return;
-    
+  const handleSquareClick = useCallback(({ square }: { square: string }) => {
+    if (!canInteract) return;
+
     const sq = square as Square;
-    
+
     if (selectedSquare) {
       const moves = getLegalMoves(selectedSquare);
       if (moves.includes(sq)) {
         const rank = sq[1];
-        if ((turn === 'w' && rank === '8') || (turn === 'b' && rank === '1')) {
-          const fromSquare = selectedSquare;
-          const toSquare = sq;
-          const legalMovesToSquare = getLegalMoves(fromSquare);
-          if (legalMovesToSquare.includes(toSquare)) {
-            setPromotionPending({ from: fromSquare, to: toSquare });
-            setSelectedSquare(null);
-            setLegalMoves([]);
-            return;
-          }
+        const isPawn = isPawnAt(fen, selectedSquare);
+        if (isPawn && ((turn === 'w' && rank === '8') || (turn === 'b' && rank === '1'))) {
+          setPromotionPending({ from: selectedSquare, to: sq });
+          setSelectedSquare(null);
+          setLegalMoves([]);
+          return;
         }
-        
+
         makeMove(selectedSquare, sq);
         setSelectedSquare(null);
         setLegalMoves([]);
         return;
       }
-      
+
       if (selectedSquare === sq) {
         setSelectedSquare(null);
         setLegalMoves([]);
         return;
       }
     }
-    
+
     const moves = getLegalMoves(sq);
     if (moves.length > 0) {
       setSelectedSquare(sq);
@@ -399,28 +317,28 @@ export function ChessGame({ config, onBackToMenu, onNewGame, onResignComplete }:
       setSelectedSquare(null);
       setLegalMoves([]);
     }
-  }, [isHumanTurn, isThinking, isGameOver, isAnalyzing, selectedSquare, getLegalMoves, makeMove, turn]);
-  
+  }, [canInteract, selectedSquare, getLegalMoves, makeMove, turn, fen]);
+
   // Handle drag and drop
-  // eslint-disable-next-line @typescript-eslint/no-explicit-any
-  const handlePieceDrop = useCallback(({ sourceSquare, targetSquare }: { piece: any; sourceSquare: string; targetSquare: string | null }): boolean => {
-    if (!isHumanTurn || isThinking || isGameOver || isAnalyzing || !targetSquare) return false;
-    
+  const handlePieceDrop = useCallback(({ sourceSquare, targetSquare }: { sourceSquare: string; targetSquare: string | null }): boolean => {
+    if (!canInteract || !targetSquare) return false;
+
     const rank = targetSquare[1];
-    if ((turn === 'w' && rank === '8') || (turn === 'b' && rank === '1')) {
+    const isPawn = isPawnAt(fen, sourceSquare);
+    if (isPawn && ((turn === 'w' && rank === '8') || (turn === 'b' && rank === '1'))) {
       const moves = getLegalMoves(sourceSquare as Square);
       if (moves.includes(targetSquare)) {
         setPromotionPending({ from: sourceSquare, to: targetSquare });
         return false;
       }
     }
-    
+
     const result = makeMove(sourceSquare, targetSquare);
     setSelectedSquare(null);
     setLegalMoves([]);
     return result !== null;
-  }, [isHumanTurn, isThinking, isGameOver, isAnalyzing, turn, getLegalMoves, makeMove]);
-  
+  }, [canInteract, turn, fen, getLegalMoves, makeMove]);
+
   const handlePromotion = useCallback((piece: string) => {
     if (!promotionPending) return;
     makeMove(promotionPending.from, promotionPending.to, piece);
@@ -433,43 +351,47 @@ export function ChessGame({ config, onBackToMenu, onNewGame, onResignComplete }:
 
   const handleResignConfirm = useCallback(() => {
     setShowResignConfirm(false);
-    // Actually resign the game - sets game to over state
-    resignGame(humanColor);
-  }, [resignGame, humanColor]);
+    // Local 2-player: the side to move is the one resigning
+    resignGame(isAiMode ? humanColor : turn);
+  }, [resignGame, isAiMode, humanColor, turn]);
 
   const handleRematch = useCallback(() => {
+    aiRequestedFenRef.current = null;
+    engine.stopCalculation();
     resetGame();
     resetTimer();
     clearHistory();
-  }, [resetGame, resetTimer, clearHistory]);
-  
+    clearAnnotations();
+    clearChatHistory();
+  }, [engine, resetGame, resetTimer, clearHistory, clearAnnotations, clearChatHistory]);
+
   const handleUndo = useCallback(() => {
+    aiRequestedFenRef.current = null;
+    engine.stopCalculation();
+    clearAnnotations();
     if (isAiMode) {
-      undoMoves(2);
+      // While the AI is still to move only the human's last move is taken back
+      undoMoves(turn === humanColor ? 2 : 1);
     } else {
       undoMove();
     }
-  }, [isAiMode, undoMove, undoMoves]);
-  
-  const handleResign = useCallback(() => {
-    onBackToMenu();
-  }, [onBackToMenu]);
-  
+  }, [engine, clearAnnotations, isAiMode, turn, humanColor, undoMove, undoMoves]);
+
   // Custom square styles for highlighting
   const customSquareStyles: Record<string, React.CSSProperties> = {};
-  
+
   if (selectedSquare) {
     customSquareStyles[selectedSquare] = {
       background: 'rgba(255, 255, 0, 0.4)',
     };
   }
-  
+
   legalMoves.forEach(square => {
     customSquareStyles[square] = {
       background: 'radial-gradient(circle, rgba(0, 0, 0, 0.2) 25%, transparent 25%)',
     };
   });
-  
+
   if (lastMove) {
     customSquareStyles[lastMove.from] = {
       ...customSquareStyles[lastMove.from],
@@ -480,31 +402,18 @@ export function ChessGame({ config, onBackToMenu, onNewGame, onResignComplete }:
       background: 'rgba(155, 199, 0, 0.41)',
     };
   }
-  
+
   if (status === 'check' || status === 'checkmate') {
-    const fenBoard = fen.split(' ')[0];
-    const kingChar = turn === 'w' ? 'K' : 'k';
-    let file = 0;
-    let rank = 8;
-    
-    for (const char of fenBoard) {
-      if (char === '/') {
-        rank--;
-        file = 0;
-      } else if (/\d/.test(char)) {
-        file += parseInt(char);
-      } else {
-        if (char === kingChar) {
-          const kingSquare = String.fromCharCode(97 + file) + rank;
-          customSquareStyles[kingSquare] = {
-            ...customSquareStyles[kingSquare],
-            background: 'rgba(255, 0, 0, 0.5)',
-          };
-        }
-        file++;
-      }
+    const kingSquare = findKing(fen, turn);
+    if (kingSquare) {
+      customSquareStyles[kingSquare] = {
+        ...customSquareStyles[kingSquare],
+        background: 'rgba(255, 0, 0, 0.5)',
+      };
     }
   }
+
+  const colorName = (color: PlayerColor) => color === 'w' ? t('gameMode.white') : t('gameMode.black');
 
   return (
     <div className="chess-game">
@@ -514,7 +423,7 @@ export function ChessGame({ config, onBackToMenu, onNewGame, onResignComplete }:
           turn={turn}
           status={status}
           isThinking={isThinking}
-          canUndo={moveHistory.length > 0}
+          canUndo={moveHistory.length > 0 && !isGameOver}
           isAiMode={isAiMode}
           humanColor={humanColor}
           lastMoveRating={lastMoveRating}
@@ -522,26 +431,26 @@ export function ChessGame({ config, onBackToMenu, onNewGame, onResignComplete }:
           onResign={handleResignClick}
         />
       </div>
-      
+
       {/* Center: Chess Board with Player Bars */}
       <div className="board-section">
         {/* Opponent's bar (top) */}
         <PlayerBar
           player={humanColor === 'w' ? 'b' : 'w'}
-          name={isAiMode ? 'Stockfish AI' : (humanColor === 'w' ? 'Black' : 'White')}
+          name={isAiMode ? t('game.stockfishAI') : colorName(humanColor === 'w' ? 'b' : 'w')}
           timerState={timerState}
           formatTime={formatTime}
           timerEnabled={timerEnabled}
           isActive={turn !== humanColor}
         />
-        
+
         <div id="chessboard-container" className="board-wrapper" style={{ width: boardSize, height: boardSize }}>
-          {stockfishError && (
+          {engine.error && (
             <div className="stockfish-error">
-              ⚠️ {stockfishError}
+              ⚠️ {engine.error}
             </div>
           )}
-          
+
           <Chessboard
             options={{
               position: fen,
@@ -556,8 +465,8 @@ export function ChessGame({ config, onBackToMenu, onNewGame, onResignComplete }:
                 startSquare: a.from,
                 endSquare: a.to,
                 color: a.color || 'green',
-              })) as any,
-              allowDragging: isHumanTurn && !isThinking && !isGameOver && !isAnalyzing,
+              })),
+              allowDragging: canInteract,
               boardStyle: {
                 borderRadius: '8px',
                 boxShadow: '0 8px 32px rgba(0, 0, 0, 0.3)',
@@ -566,11 +475,11 @@ export function ChessGame({ config, onBackToMenu, onNewGame, onResignComplete }:
               lightSquareStyle: { backgroundColor: '#ebecd0' },
             }}
           />
-          
+
           {promotionPending && (
             <div className="promotion-modal">
               <div className="promotion-content">
-                <p>Promote pawn to:</p>
+                <p>{t('game.promoteTo')}</p>
                 <div className="promotion-pieces">
                   {['q', 'r', 'b', 'n'].map(piece => (
                     <button
@@ -578,7 +487,7 @@ export function ChessGame({ config, onBackToMenu, onNewGame, onResignComplete }:
                       className="promotion-piece"
                       onClick={() => handlePromotion(piece)}
                     >
-                      {turn === 'w' ? 
+                      {turn === 'w' ?
                         { q: '♕', r: '♖', b: '♗', n: '♘' }[piece] :
                         { q: '♛', r: '♜', b: '♝', n: '♞' }[piece]
                       }
@@ -591,10 +500,10 @@ export function ChessGame({ config, onBackToMenu, onNewGame, onResignComplete }:
 
           {showResignConfirm && (
             <ConfirmModal
-              title="Resign Game?"
-              message="Are you sure you want to resign? You will lose this game."
-              confirmText="Resign"
-              cancelText="Cancel"
+              title={t('confirm.resignGame')}
+              message={t('confirm.resignMessage')}
+              confirmText={t('common.resign')}
+              cancelText={t('common.cancel')}
               variant="danger"
               onConfirm={handleResignConfirm}
               onCancel={() => setShowResignConfirm(false)}
@@ -611,22 +520,22 @@ export function ChessGame({ config, onBackToMenu, onNewGame, onResignComplete }:
             onGoHome={onBackToMenu}
           />
         </div>
-        
+
         {/* Your bar (bottom) */}
         <PlayerBar
           player={humanColor}
-          name={isAiMode ? 'You' : (humanColor === 'w' ? 'White' : 'Black')}
+          name={isAiMode ? t('game.you') : colorName(humanColor)}
           timerState={timerState}
           formatTime={formatTime}
           timerEnabled={timerEnabled}
           isActive={turn === humanColor}
         />
       </div>
-      
+
       {/* Right: Move History + AI Chat */}
       <div className="right-panel">
-        <MoveHistory moves={analysisHistory} />
-        
+        <MoveHistory moves={moves} analyses={analyses} />
+
         {/* AI Chat Box - Only in Assistant mode */}
         {isAssistantMode && (
           <AIChatBox
@@ -644,32 +553,46 @@ export function ChessGame({ config, onBackToMenu, onNewGame, onResignComplete }:
               isCheck: status === 'check',
               isCheckmate: status === 'checkmate',
               isStalemate: status === 'stalemate',
-              legalMoves: [],
-              lastMove: lastMove ? { from: lastMove.from, to: lastMove.to } : undefined,
-            }}
-            isLiveMode={isLiveMode}
-            onToggleLiveMode={toggleLiveMode}
-            volumeRef={volumeRef}
-            liveStatus={{
-                isConnected: liveGemini.isConnected,
-                isRecording: liveGemini.isRecording,
-                error: liveGemini.error
+              lastMove: lastMove ?? undefined,
             }}
           />
         )}
       </div>
-      
-      {/* API Key Modal */}
+
+      {/* AI settings modal */}
       {showAPIKeyModal && (
         <APIKeyModal
           isOpen={showAPIKeyModal}
           onClose={() => setShowAPIKeyModal(false)}
-          onKeyConfigured={(key) => setGeminiApiKey(key)}
-          currentModel={geminiSettings.model}
-          onModelChange={(model) => setGeminiSettings({ model })}
+          settings={aiSettings}
+          onSave={(settings, key) => {
+            setAiSettings(settings);
+            setAiApiKey(key);
+          }}
         />
       )}
     </div>
   );
 }
 
+// Only pawns promote; other pieces reaching the last rank must not open the picker
+function isPawnAt(fen: string, square: string): boolean {
+  return new Chess(fen).get(square as Square)?.type === 'p';
+}
+
+function findKing(fen: string, color: PlayerColor): string | null {
+  const kingChar = color === 'w' ? 'K' : 'k';
+  const rows = fen.split(' ')[0].split('/');
+  for (let r = 0; r < 8; r++) {
+    let file = 0;
+    for (const char of rows[r]) {
+      if (/\d/.test(char)) {
+        file += parseInt(char);
+      } else {
+        if (char === kingChar) return String.fromCharCode(97 + file) + (8 - r);
+        file++;
+      }
+    }
+  }
+  return null;
+}
