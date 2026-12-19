@@ -32,17 +32,9 @@ export interface UseStockfishReturn {
   depth: number;
 }
 
-// Check for WebAssembly support
-function isWasmSupported(): boolean {
-  if (typeof WebAssembly !== 'object') return false;
-  try {
-    return WebAssembly.validate(
-      Uint8Array.of(0x0, 0x61, 0x73, 0x6d, 0x01, 0x00, 0x00, 0x00)
-    );
-  } catch {
-    return false;
-  }
-}
+// Stockfish 19 lite, single-threaded (copied from the `stockfish` package by
+// scripts/setup-stockfish.js): small, and needs no cross-origin isolation headers
+const ENGINE_PATH = '/stockfish-19-lite-single.js';
 
 const MATE_SCORE = 100000;
 
@@ -80,10 +72,8 @@ export function useStockfish(options: UseStockfishOptions = {}): UseStockfishRet
   useEffect(() => {
     if (typeof window === 'undefined') return;
 
-    const wasmPath = isWasmSupported() ? '/stockfish.wasm.js' : '/stockfish.js';
-
     try {
-      const worker = new Worker(wasmPath);
+      const worker = new Worker(ENGINE_PATH);
       workerRef.current = worker;
 
       worker.addEventListener('message', (e: MessageEvent) => {

@@ -22,10 +22,10 @@ interface GameModeModalProps {
 
 const DIFFICULTY_PRESETS = [
   // Depth alone keeps the engine strong even at low values; Skill Level makes it actually err
-  { key: 'beginner', depth: 5, skill: 0, description: '~1s' },
-  { key: 'intermediate', depth: 8, skill: 8, description: '~3s' },
-  { key: 'advanced', depth: 12, skill: 15, description: '~8s' },
-  { key: 'expert', depth: 16, skill: undefined, description: '~15s' },
+  { key: 'beginner', depth: 5, skill: 0, description: '<1s' },
+  { key: 'intermediate', depth: 8, skill: 8, description: '<1s' },
+  { key: 'advanced', depth: 12, skill: 15, description: '~1s' },
+  { key: 'expert', depth: 18, skill: undefined, description: '~1s' },
 ];
 
 export function GameModeModal({ onStart, onClose }: GameModeModalProps) {

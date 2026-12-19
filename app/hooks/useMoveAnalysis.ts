@@ -27,7 +27,7 @@ export interface AnalysisSettings {
 export const DEFAULT_ANALYSIS_SETTINGS: AnalysisSettings = {
   enabled: true,
   autoAnalyze: true,
-  analysisDepth: 12,
+  analysisDepth: 16, // Stockfish 19 lite: ~0.3s per evaluation in the browser
   showBestMove: true,
   autoCoach: false,
 };
