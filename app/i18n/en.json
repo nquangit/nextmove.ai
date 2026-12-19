@@ -173,7 +173,11 @@
     "invalidFen": "Invalid FEN. The position was not changed.",
     "invalidPosition": "This position cannot be played.",
     "opponentInCheck": "The side not to move is currently in check.",
-    "gameOver": "This position is already over or has no legal moves."
+    "gameOver": "This position is already over or has no legal moves.",
+    "showAnalysis": "Analyze with Stockfish",
+    "hideAnalysis": "Hide analysis",
+    "playBestMove": "Play suggested move",
+    "cannotAnalyze": "Cannot analyze:"
   },
   "settings": {
     "title": "Settings",

@@ -11,6 +11,7 @@ export interface GameConfig {
   humanColor: PlayerColor;
   aiDepth: number;
   aiSkill?: number; // Stockfish Skill Level 0-20; undefined = full strength
+  aiRandomTop?: number; // pick uniformly among the engine's top N moves (weakest level)
   startFen?: string; // custom start position (from free play)
   timeControl: TimeControl;
 }
@@ -21,8 +22,10 @@ interface GameModeModalProps {
 }
 
 const DIFFICULTY_PRESETS = [
-  // Depth alone keeps the engine strong even at low values; Skill Level makes it actually err
-  { key: 'beginner', depth: 5, skill: 0, description: '<1s' },
+  // Depth alone keeps the engine strong even at low values; Skill Level makes it actually err.
+  // Beginner: Skill Level 0 still lost only ~31cp/move and never blundered (measured), so it
+  // plays a random one of its top 6 moves at depth 2 instead: ~170cp/move, ~17% blunders.
+  { key: 'beginner', depth: 2, skill: undefined, randomTop: 6, description: '<1s' },
   { key: 'intermediate', depth: 8, skill: 8, description: '<1s' },
   { key: 'advanced', depth: 12, skill: 15, description: '~1s' },
   { key: 'expert', depth: 18, skill: undefined, description: '~1s' },
@@ -51,6 +54,7 @@ export function GameModeModal({ onStart, onClose }: GameModeModalProps) {
         humanColor: humanColor === 'random' ? (Math.random() < 0.5 ? 'w' : 'b') : humanColor,
         aiDepth: (mode === 'ai' || mode === 'assistant') ? DIFFICULTY_PRESETS[selectedDifficulty].depth : 0,
         aiSkill: DIFFICULTY_PRESETS[selectedDifficulty].skill,
+        aiRandomTop: DIFFICULTY_PRESETS[selectedDifficulty].randomTop,
         timeControl: TIME_PRESETS[selectedTimeControl],
       });
     }, 200);
