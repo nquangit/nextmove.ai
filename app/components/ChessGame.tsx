@@ -60,7 +60,7 @@ function formatLineScore(line: EngineLine): string {
 
 export function ChessGame({ config, analysisSettings, onBackToMenu, onNewGame }: ChessGameProps) {
   const { t } = useTranslation();
-  const { mode, humanColor, aiDepth, aiSkill, timeControl } = config;
+  const { mode, humanColor, aiDepth, aiSkill, timeControl, startFen } = config;
   const isAiMode = mode === 'ai' || mode === 'assistant';
   const isAssistantMode = mode === 'assistant';
 
@@ -73,7 +73,7 @@ export function ChessGame({ config, analysisSettings, onBackToMenu, onNewGame }:
     getLegalMoves,
     resignGame,
     terminateGame,
-  } = useChessGame();
+  } = useChessGame({ initialFen: startFen });
 
   // Two workers: the opponent's search never cancels or delays move analysis / coach lookups
   const engine = useStockfish({ defaultDepth: aiDepth, skillLevel: aiSkill });
@@ -185,12 +185,16 @@ export function ChessGame({ config, analysisSettings, onBackToMenu, onNewGame }:
 
   useEffect(() => {
     const updateBoardSize = () => {
-      // Available width accounting for side panels (~500px total + gaps)
-      const availableWidth = window.innerWidth - 560;
-      // Use nearly full viewport height minus navbar (~60px)
-      const availableHeight = window.innerHeight - 80;
-      // Take the smaller dimension to keep it square, with limits
-      const size = Math.min(availableWidth, availableHeight, 700);
+      // Below 1000px the panels stack (see globals.css), so the board takes the full width
+      // clientWidth, not innerWidth: on mobile innerWidth grows with any horizontal overflow
+      const width = document.documentElement.clientWidth;
+      if (width <= 1000) {
+        const gutter = width <= 640 ? 16 : 64; // page + game padding
+        setBoardSize(Math.min(width - gutter, 640));
+        return;
+      }
+      // Side panels (~560px) next to the board; keep it square and fit the height
+      const size = Math.min(window.innerWidth - 560, window.innerHeight - 80, 700);
       setBoardSize(Math.max(350, size));
     };
 
@@ -264,10 +268,10 @@ export function ChessGame({ config, analysisSettings, onBackToMenu, onNewGame }:
   // Start timer when first move is made
   useEffect(() => {
     if (timerEnabled && moveHistory.length === 1 && !timerState.isRunning) {
-      setActivePlayer('b'); // After white's first move, it's black's turn
+      setActivePlayer(turn); // side to move after the first move (Black, unless a custom start)
       startTimer();
     }
-  }, [timerEnabled, moveHistory.length, timerState.isRunning, setActivePlayer, startTimer]);
+  }, [timerEnabled, moveHistory.length, timerState.isRunning, setActivePlayer, startTimer, turn]);
 
   // Pause timer on game over
   useEffect(() => {
@@ -358,12 +362,12 @@ export function ChessGame({ config, analysisSettings, onBackToMenu, onNewGame }:
   const handleRematch = useCallback(() => {
     aiRequestedFenRef.current = null;
     engine.stopCalculation();
-    resetGame();
+    resetGame(startFen);
     resetTimer();
     clearHistory();
     clearAnnotations();
     clearChatHistory();
-  }, [engine, resetGame, resetTimer, clearHistory, clearAnnotations, clearChatHistory]);
+  }, [engine, resetGame, startFen, resetTimer, clearHistory, clearAnnotations, clearChatHistory]);
 
   const handleUndo = useCallback(() => {
     aiRequestedFenRef.current = null;

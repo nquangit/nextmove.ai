@@ -30,7 +30,7 @@ Core hooks (`app/hooks/`):
 - Providers live in `app/utils/aiProviders.ts` (Groq default, Gemini, OpenRouter, Cerebras, Mistral, Custom e.g. Ollama); models are typed in or fetched via `GET /models`, never hardcoded in UI. `app/utils/aiConfig.ts` stores settings and one plain-text key per provider (`localStorage`, or `sessionStorage` when "remember" is off).
 - `useBoardAnnotations`, `useChessTimer`, `useChessSound` — arrows/highlights for `react-chessboard`, clocks with increment, sound effects.
 
-Game modes (`GameMode`): `ai` (vs Stockfish at `aiDepth` + `aiSkill`), `human` (local 2-player), `assistant` (vs AI with the LLM coach).
+Game modes (`GameMode`): `ai` (vs Stockfish at `aiDepth` + `aiSkill`), `human` (local 2-player), `assistant` (vs AI with the LLM coach), `free` (rule-free board editor, `FreePlayBoard`, which can start an `ai` game from its position via `GameConfig.startFen`; the human takes the side to move). "Random" color is resolved once in `GameModeModal`.
 
 ## Conventions
 

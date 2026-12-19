@@ -4,6 +4,8 @@ import { useState, useEffect } from 'react';
 import { useRouter, useSearchParams } from 'next/navigation';
 import { GameConfig, GameModeModal } from '../components/GameModeModal';
 import { ChessGame } from '../components/ChessGame';
+import { FreePlayBoard } from '../components/FreePlayBoard';
+import { TIME_PRESETS } from '../hooks/useChessTimer';
 import { Navbar } from '../components/Navbar';
 import { Settings } from '../components/Settings';
 import { ConfirmModal } from '../components/ConfirmModal';
@@ -60,6 +62,18 @@ export default function PlayPage() {
     setShowModeModal(false);
   };
 
+  // Free play hands over a position: the user takes the side to move against the AI
+  const handlePlayFromPosition = (fen: string) => {
+    handleStartGame({
+      mode: 'ai',
+      humanColor: fen.split(' ')[1] === 'b' ? 'b' : 'w',
+      aiDepth: 8,
+      aiSkill: 8,
+      timeControl: TIME_PRESETS[0],
+      startFen: fen,
+    });
+  };
+
   const handleNewGame = () => {
     if (gameConfig) {
       setShowConfirmNewGame(true);
@@ -96,7 +110,9 @@ export default function PlayPage() {
       />
       
       <main className="main-content">
-        {gameConfig ? (
+        {gameConfig?.mode === 'free' ? (
+          <FreePlayBoard onPlayFromPosition={handlePlayFromPosition} />
+        ) : gameConfig ? (
           <ChessGame
             key={gameId}
             config={gameConfig}

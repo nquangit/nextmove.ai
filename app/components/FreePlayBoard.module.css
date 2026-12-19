@@ -1,0 +1,224 @@
+.layout {
+  display: grid;
+  grid-template-columns: minmax(0, 640px) minmax(280px, 360px);
+  justify-content: center;
+  align-items: start;
+  gap: 1.5rem;
+  width: 100%;
+  max-width: 1032px;
+  margin: 0 auto;
+  color: var(--foreground);
+}
+
+.boardColumn {
+  display: flex;
+  flex-direction: column;
+  gap: 0.75rem;
+  min-width: 0;
+}
+
+.board {
+  width: 100%;
+  /* leave room for the navbar and both piece trays so everything fits on screen */
+  max-width: min(640px, calc(100dvh - 260px));
+  margin: 0 auto;
+  aspect-ratio: 1;
+  overflow: hidden;
+  border-radius: 8px;
+  box-shadow: 0 8px 32px rgb(0 0 0 / 20%);
+}
+
+.tray {
+  display: flex;
+  align-items: center;
+  gap: 0.75rem;
+  min-width: 0;
+  padding: 0.5rem 0.75rem;
+  background: var(--card-bg);
+  border: 1px solid var(--card-border);
+  border-radius: 8px;
+}
+
+.trayLabel {
+  flex: 0 0 auto;
+  width: 4.5rem;
+  font-size: 0.8125rem;
+  font-weight: 600;
+}
+
+.trayPieces {
+  display: grid;
+  grid-template-columns: repeat(6, minmax(36px, 48px));
+  justify-content: start;
+  gap: 0.25rem;
+  min-width: 0;
+}
+
+.sparePiece {
+  width: 100%;
+  aspect-ratio: 1;
+  cursor: grab;
+  touch-action: none;
+}
+
+.sparePiece:active {
+  cursor: grabbing;
+}
+
+.controls {
+  display: flex;
+  flex-direction: column;
+  gap: 1rem;
+  min-width: 0;
+  padding: 1.25rem;
+  background: var(--card-bg);
+  border: 1px solid var(--card-border);
+  border-radius: 8px;
+}
+
+.title {
+  margin: 0;
+  font-size: 1.25rem;
+  line-height: 1.3;
+}
+
+.toolbar {
+  display: grid;
+  grid-template-columns: 1fr;
+  gap: 0.5rem;
+}
+
+.toolbar button,
+.inputRow button,
+.playButton {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: 0.5rem;
+  min-height: 40px;
+}
+
+.sidePicker {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 0.5rem 1rem;
+  margin: 0;
+  padding: 0.75rem;
+  border: 1px solid var(--card-border);
+  border-radius: 8px;
+}
+
+.sidePicker legend,
+.fenGroup label {
+  font-size: 0.875rem;
+  font-weight: 600;
+}
+
+.sidePicker label {
+  display: inline-flex;
+  align-items: center;
+  gap: 0.375rem;
+  min-height: 40px;
+  cursor: pointer;
+}
+
+.sidePicker input {
+  width: 1rem;
+  height: 1rem;
+  accent-color: var(--primary);
+}
+
+.fenGroup {
+  display: flex;
+  flex-direction: column;
+  gap: 0.5rem;
+  min-width: 0;
+}
+
+.inputRow {
+  display: flex;
+  align-items: stretch;
+  gap: 0.5rem;
+  min-width: 0;
+}
+
+.inputRow input {
+  min-width: 0;
+  width: 100%;
+  min-height: 40px;
+  padding: 0.625rem 0.75rem;
+  color: var(--foreground);
+  background: var(--background);
+  border: 1px solid var(--card-border);
+  border-radius: 8px;
+  font-family: ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, monospace;
+  font-size: 0.75rem;
+}
+
+.inputRow input:focus-visible,
+.toolbar button:focus-visible,
+.inputRow button:focus-visible,
+.playButton:focus-visible,
+.sidePicker input:focus-visible {
+  outline: 2px solid var(--primary);
+  outline-offset: 2px;
+}
+
+.error {
+  margin: 0;
+  padding: 0.75rem;
+  color: var(--danger);
+  border: 1px solid var(--danger);
+  border-radius: 8px;
+  font-size: 0.875rem;
+  overflow-wrap: anywhere;
+}
+
+.playButton {
+  width: 100%;
+}
+
+@media (max-width: 768px) {
+  .layout {
+    grid-template-columns: minmax(0, 1fr);
+    gap: 1rem;
+  }
+
+  .boardColumn {
+    width: 100%;
+    max-width: 640px;
+    margin: 0 auto;
+  }
+
+  .controls {
+    width: 100%;
+    max-width: 640px;
+    margin: 0 auto;
+    padding: 1rem;
+  }
+}
+
+@media (max-width: 480px) {
+  .tray {
+    flex-direction: column;
+    align-items: stretch;
+    gap: 0.25rem;
+    padding: 0.5rem;
+  }
+
+  .trayLabel {
+    width: auto;
+  }
+
+  .trayPieces {
+    grid-template-columns: repeat(6, minmax(0, 1fr));
+  }
+
+  .inputRow {
+    flex-direction: column;
+  }
+
+  .inputRow button {
+    width: 100%;
+  }
+}

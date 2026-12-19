@@ -47,7 +47,9 @@
     "timeControl": "Time Control",
     "startGame": "Start Game",
     "assistant": "AI Coach",
-    "assistantDesc": "Play with AI assistance"
+    "assistantDesc": "Play with AI assistance",
+    "freePlay": "Free Play",
+    "freePlayDesc": "Set up a position, then play against AI"
   },
   "game": {
     "whiteToMove": "White to move",
@@ -150,5 +152,26 @@
       "network": "Could not connect to the provider. Check your network and Base URL.",
       "unknown": "An unknown error occurred while contacting the AI provider."
     }
+  },
+  "freePlay": {
+    "title": "Free Play Board",
+    "initialPosition": "Initial position",
+    "clearBoard": "Clear board",
+    "flipBoard": "Flip board",
+    "sideToMove": "Side to move",
+    "white": "White",
+    "black": "Black",
+    "whitePieces": "White pieces",
+    "blackPieces": "Black pieces",
+    "currentFen": "Current FEN",
+    "copy": "Copy",
+    "fenInput": "Enter FEN",
+    "fenPlaceholder": "Paste FEN here",
+    "load": "Load",
+    "playWithAi": "Play AI from this position",
+    "invalidFen": "Invalid FEN. The position was not changed.",
+    "invalidPosition": "This position cannot be played.",
+    "opponentInCheck": "The side not to move is currently in check.",
+    "gameOver": "This position is already over or has no legal moves."
   }
 }

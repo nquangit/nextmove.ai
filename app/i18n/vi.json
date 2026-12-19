@@ -47,7 +47,9 @@
     "timeControl": "Thời gian",
     "startGame": "Bắt đầu",
     "assistant": "AI Huấn luyện",
-    "assistantDesc": "Chơi với sự hỗ trợ của AI"
+    "assistantDesc": "Chơi với sự hỗ trợ của AI",
+    "freePlay": "Chơi tự do",
+    "freePlayDesc": "Sắp xếp thế cờ rồi chơi với AI"
   },
   "game": {
     "whiteToMove": "Trắng đi",
@@ -150,5 +152,26 @@
       "network": "Không thể kết nối tới nhà cung cấp. Kiểm tra mạng và Base URL.",
       "unknown": "Đã xảy ra lỗi không xác định khi gọi AI."
     }
+  },
+  "freePlay": {
+    "title": "Bàn cờ tự do",
+    "initialPosition": "Thế ban đầu",
+    "clearBoard": "Xóa bàn",
+    "flipBoard": "Lật bàn",
+    "sideToMove": "Bên đi",
+    "white": "Trắng",
+    "black": "Đen",
+    "whitePieces": "Quân trắng",
+    "blackPieces": "Quân đen",
+    "currentFen": "FEN hiện tại",
+    "copy": "Sao chép",
+    "fenInput": "Nhập FEN",
+    "fenPlaceholder": "Dán FEN vào đây",
+    "load": "Tải",
+    "playWithAi": "Chơi với AI từ thế này",
+    "invalidFen": "FEN không hợp lệ. Thế cờ chưa được thay đổi.",
+    "invalidPosition": "Không thể chơi từ thế cờ này.",
+    "opponentInCheck": "Vua của bên không đi đang bị chiếu.",
+    "gameOver": "Thế cờ đã kết thúc hoặc không còn nước đi hợp lệ."
   }
 }
