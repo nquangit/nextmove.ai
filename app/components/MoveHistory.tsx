@@ -1,11 +1,12 @@
 'use client';
 
+import { Move } from 'chess.js';
 import { MoveAnalysis, MoveRating } from '../hooks/useMoveAnalysis';
 import { useTranslation } from '../contexts/LanguageContext';
 
 interface MoveHistoryProps {
-  moves: MoveAnalysis[];
-  onMoveClick?: (index: number) => void;
+  moves: Move[];
+  analyses: Record<number, MoveAnalysis>; // keyed by ply index
 }
 
 // Chess piece Unicode symbols
@@ -18,21 +19,6 @@ const PIECE_SYMBOLS: Record<string, { w: string; b: string }> = {
   k: { w: '♔', b: '♚' },
 };
 
-function getPieceFromMove(move: string): { piece: string; color: 'w' | 'b' } {
-  // Determine piece from SAN notation
-  const firstChar = move[0];
-  const isWhiteMove = firstChar === firstChar.toUpperCase() || firstChar === 'O';
-  
-  if (move.startsWith('O-O')) {
-    return { piece: 'k', color: isWhiteMove ? 'w' : 'b' };
-  }
-  
-  const pieceMap: Record<string, string> = { K: 'k', Q: 'q', R: 'r', B: 'b', N: 'n' };
-  const piece = pieceMap[firstChar] || 'p';
-  
-  return { piece, color: isWhiteMove ? 'w' : 'b' };
-}
-
 function getRatingInfo(rating: MoveRating): { icon: string; className: string } {
   switch (rating) {
     case 'brilliant': return { icon: '💎', className: 'brilliant' };
@@ -44,7 +30,7 @@ function getRatingInfo(rating: MoveRating): { icon: string; className: string } 
   }
 }
 
-export function MoveHistory({ moves, onMoveClick }: MoveHistoryProps) {
+export function MoveHistory({ moves, analyses }: MoveHistoryProps) {
   const { t } = useTranslation();
   
   if (moves.length === 0) {
@@ -61,16 +47,30 @@ export function MoveHistory({ moves, onMoveClick }: MoveHistoryProps) {
   }
 
   // Group moves into pairs (white, black)
-  const movePairs: { moveNum: number; white?: MoveAnalysis; black?: MoveAnalysis }[] = [];
+  const movePairs: { moveNum: number; white?: number; black?: number }[] = [];
   
   for (let i = 0; i < moves.length; i++) {
     const moveNum = Math.floor(i / 2) + 1;
     if (i % 2 === 0) {
-      movePairs.push({ moveNum, white: moves[i] });
+      movePairs.push({ moveNum, white: i });
     } else {
-      movePairs[movePairs.length - 1].black = moves[i];
+      movePairs[movePairs.length - 1].black = i;
     }
   }
+
+  const renderMove = (ply: number) => {
+    const move = moves[ply];
+    const rating = analyses[ply] ? getRatingInfo(analyses[ply].rating) : null;
+    return (
+      <div key={ply} className={`move-entry ${move.color === 'w' ? 'white' : 'black'}`}>
+        <span className="move-piece">{PIECE_SYMBOLS[move.piece][move.color]}</span>
+        <span className="move-notation">{move.san}</span>
+        {rating && (
+          <span className={`move-rating ${rating.className}`}>{rating.icon}</span>
+        )}
+      </div>
+    );
+  };
 
   return (
     <div className="move-history">
@@ -84,39 +84,8 @@ export function MoveHistory({ moves, onMoveClick }: MoveHistoryProps) {
           <div key={movePairs.length - 1 - index} className="move-pair">
             <span className="move-number">{pair.moveNum}.</span>
             
-            {pair.white && (
-              <div 
-                className="move-entry white"
-                onClick={() => onMoveClick?.(index * 2)}
-              >
-                <span className="move-piece">
-                  {PIECE_SYMBOLS[getPieceFromMove(pair.white.move).piece]?.w || '♙'}
-                </span>
-                <span className="move-notation">
-                  {pair.white.from}→{pair.white.to}
-                </span>
-                <span className={`move-rating ${getRatingInfo(pair.white.rating).className}`}>
-                  {getRatingInfo(pair.white.rating).icon}
-                </span>
-              </div>
-            )}
-            
-            {pair.black && (
-              <div 
-                className="move-entry black"
-                onClick={() => onMoveClick?.(index * 2 + 1)}
-              >
-                <span className="move-piece">
-                  {PIECE_SYMBOLS[getPieceFromMove(pair.black.move).piece]?.b || '♟'}
-                </span>
-                <span className="move-notation">
-                  {pair.black.from}→{pair.black.to}
-                </span>
-                <span className={`move-rating ${getRatingInfo(pair.black.rating).className}`}>
-                  {getRatingInfo(pair.black.rating).icon}
-                </span>
-              </div>
-            )}
+            {pair.white !== undefined && renderMove(pair.white)}
+            {pair.black !== undefined && renderMove(pair.black)}
           </div>
         ))}
       </div>

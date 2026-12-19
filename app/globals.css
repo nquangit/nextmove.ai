@@ -2510,6 +2510,13 @@ body {
   text-align: center;
 }
 
+.chat-error-detail {
+  margin-top: 0.25rem;
+  font-size: 0.7rem;
+  opacity: 0.75;
+  word-break: break-word;
+}
+
 .quick-prompts {
   display: flex;
   gap: 0.5rem;
@@ -2643,6 +2650,16 @@ body {
   background: rgba(74, 222, 128, 0.1);
   border: 1px solid var(--primary);
   border-radius: 8px;
+}
+
+.api-key-row {
+  display: flex;
+  gap: 0.5rem;
+}
+
+.api-key-row .api-key-input {
+  flex: 1;
+  min-width: 0;
 }
 
 .key-configured {

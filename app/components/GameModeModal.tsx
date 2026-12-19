@@ -10,6 +10,7 @@ export interface GameConfig {
   mode: GameMode;
   humanColor: PlayerColor;
   aiDepth: number;
+  aiSkill?: number; // Stockfish Skill Level 0-20; undefined = full strength
   timeControl: TimeControl;
 }
 
@@ -20,10 +21,11 @@ interface GameModeModalProps {
 
 const DIFFICULTY_KEYS = ['beginner', 'intermediate', 'advanced', 'expert'] as const;
 const DIFFICULTY_PRESETS = [
-  { key: 'beginner', depth: 3, description: '~1s' },
-  { key: 'intermediate', depth: 8, description: '~3s' },
-  { key: 'advanced', depth: 12, description: '~8s' },
-  { key: 'expert', depth: 16, description: '~15s' },
+  // Depth alone keeps the engine strong even at low values; Skill Level makes it actually err
+  { key: 'beginner', depth: 5, skill: 0, description: '~1s' },
+  { key: 'intermediate', depth: 8, skill: 8, description: '~3s' },
+  { key: 'advanced', depth: 12, skill: 15, description: '~8s' },
+  { key: 'expert', depth: 16, skill: undefined, description: '~15s' },
 ];
 
 export function GameModeModal({ onStart, onClose }: GameModeModalProps) {
@@ -47,6 +49,7 @@ export function GameModeModal({ onStart, onClose }: GameModeModalProps) {
         mode,
         humanColor,
         aiDepth: (mode === 'ai' || mode === 'assistant') ? DIFFICULTY_PRESETS[selectedDifficulty].depth : 0,
+        aiSkill: DIFFICULTY_PRESETS[selectedDifficulty].skill,
         timeControl: TIME_PRESETS[selectedTimeControl],
       });
     }, 200);
