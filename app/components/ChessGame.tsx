@@ -49,7 +49,7 @@ function formatLineScore(line: EngineLine): string {
 
 export function ChessGame({ config, analysisSettings, onBackToMenu, onNewGame }: ChessGameProps) {
   const { t } = useTranslation();
-  const { mode, humanColor, aiDepth, aiSkill, timeControl, startFen } = config;
+  const { mode, humanColor, aiDepth, aiSkill, aiRandomTop, timeControl, startFen } = config;
   const isAiMode = mode === 'ai' || mode === 'assistant';
   const isAssistantMode = mode === 'assistant';
 
@@ -68,7 +68,7 @@ export function ChessGame({ config, analysisSettings, onBackToMenu, onNewGame }:
   const engine = useStockfish({ defaultDepth: aiDepth, skillLevel: aiSkill });
   const analyzer = useStockfish({ defaultDepth: analysisSettings.analysisDepth });
   const { getTopLines } = analyzer; // stable callback; the analyzer object itself changes every render
-  const { isThinking, isReady: engineReady, getBestMove, stopCalculation } = engine;
+  const { isThinking, isReady: engineReady, getBestMove, getTopLines: getEngineTopLines, stopCalculation } = engine;
 
   const { playSound } = useChessSound(true);
 
@@ -259,14 +259,20 @@ export function ChessGame({ config, analysisSettings, onBackToMenu, onNewGame }:
     aiRequestedFenRef.current = fen;
 
     (async () => {
-      const bestMove = await getBestMove(fen);
+      let bestMove: string | null;
+      if (aiRandomTop) {
+        const candidates = (await getEngineTopLines(fen, aiRandomTop) ?? []).map(l => l.pv[0]).filter(Boolean);
+        bestMove = candidates[Math.floor(Math.random() * candidates.length)] ?? null;
+      } else {
+        bestMove = await getBestMove(fen);
+      }
       // Random delay for a more natural feel
       await new Promise(resolve => setTimeout(resolve, 300 + Math.random() * 700));
       // The position may have changed meanwhile (undo, rematch, resign)
       if (!bestMove || liveRef.current.fen !== fen || liveRef.current.isGameOver) return;
       makeMove(bestMove.slice(0, 2), bestMove.slice(2, 4), bestMove[4]);
     })();
-  }, [isAiMode, isGameOver, engineReady, getBestMove, turn, humanColor, fen, makeMove]);
+  }, [isAiMode, isGameOver, engineReady, getBestMove, getEngineTopLines, aiRandomTop, turn, humanColor, fen, makeMove]);
 
   // Start timer when first move is made
   useEffect(() => {

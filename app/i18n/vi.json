@@ -173,7 +173,11 @@
     "invalidFen": "FEN không hợp lệ. Thế cờ chưa được thay đổi.",
     "invalidPosition": "Không thể chơi từ thế cờ này.",
     "opponentInCheck": "Vua của bên không đi đang bị chiếu.",
-    "gameOver": "Thế cờ đã kết thúc hoặc không còn nước đi hợp lệ."
+    "gameOver": "Thế cờ đã kết thúc hoặc không còn nước đi hợp lệ.",
+    "showAnalysis": "Phân tích bằng Stockfish",
+    "hideAnalysis": "Tắt phân tích",
+    "playBestMove": "Đi nước gợi ý",
+    "cannotAnalyze": "Chưa phân tích được:"
   },
   "settings": {
     "title": "Cài đặt",

@@ -1,6 +1,6 @@
 'use client';
 
-import { useMemo, useState, type JSX } from 'react';
+import { useEffect, useMemo, useState, type JSX } from 'react';
 import {
   Chessboard,
   ChessboardProvider,
@@ -10,8 +10,10 @@ import {
   type PositionDataType,
 } from 'react-chessboard';
 import { Chess, validateFen } from 'chess.js';
-import { Bot, Clipboard, Eraser, FlipHorizontal2, RotateCcw, Upload } from 'lucide-react';
+import { Bot, Clipboard, Eraser, FlipHorizontal2, RotateCcw, Upload, Lightbulb, Play } from 'lucide-react';
 import { useTranslation } from '../contexts/LanguageContext';
+import { useStockfish, type EngineLine } from '../hooks/useStockfish';
+import { EngineInsights } from './EngineInsights';
 import styles from './FreePlayBoard.module.css';
 
 type Side = 'w' | 'b';
@@ -19,6 +21,27 @@ type Orientation = 'white' | 'black';
 
 const START_FEN = 'rnbqkbnr/pppppppp/8/8/8/8/PPPPPPPP/RNBQKBNR w KQkq - 0 1';
 const PIECES = ['P', 'N', 'B', 'R', 'Q', 'K'] as const;
+const ANALYSIS_DEPTH = 16;
+const HINT_ARROW_COLOR = 'rgba(37, 99, 235, 0.8)';
+
+type PositionProblem = { key: 'invalidPosition' | 'gameOver'; detail?: string };
+
+// Stockfish and chess.js both need a legal position: one king each, no pawns on the back
+// ranks, side not to move not in check. Returns null when the position can be played/analyzed.
+function positionProblem(fen: string, sideToMove: Side): PositionProblem | null {
+  const validation = validateFen(fen);
+  if (!validation.ok) return { key: 'invalidPosition', detail: validation.error };
+  try {
+    const game = new Chess(fen);
+    const otherSide = sideToMove === 'w' ? 'b' : 'w';
+    const otherKing = game.findPiece({ type: 'k', color: otherSide })[0];
+    if (otherKing && game.isAttacked(otherKing, sideToMove)) return { key: 'invalidPosition', detail: 'opponentInCheck' };
+    if (game.isGameOver()) return { key: 'gameOver' };
+  } catch (caught) {
+    return { key: 'invalidPosition', detail: caught instanceof Error ? caught.message : undefined };
+  }
+  return null;
+}
 
 function hasPiece(position: PositionDataType, square: string, pieceType: string): boolean {
   return position[square]?.pieceType === pieceType;
@@ -111,6 +134,42 @@ export function FreePlayBoard({
   const [fenInput, setFenInput] = useState(START_FEN);
   const [error, setError] = useState<string | null>(null);
   const fen = useMemo(() => positionToFen(position, sideToMove), [position, sideToMove]);
+  const problem = useMemo(() => positionProblem(fen, sideToMove), [fen, sideToMove]);
+
+  // Stockfish analysis of the arranged position (side to move = the radio choice)
+  const [showAnalysis, setShowAnalysis] = useState(true);
+  const [analysis, setAnalysis] = useState<{ fen: string; lines: EngineLine[] } | null>(null);
+  const { getTopLines } = useStockfish({ defaultDepth: ANALYSIS_DEPTH });
+  const canAnalyze = showAnalysis && !problem;
+  useEffect(() => {
+    if (!canAnalyze) return;
+    let cancelled = false;
+    // Debounced so dragging pieces around does not queue a search per intermediate position
+    const timer = setTimeout(() => {
+      getTopLines(fen, 3).then((lines) => {
+        if (!cancelled && lines) setAnalysis({ fen, lines });
+      });
+    }, 250);
+    return () => { cancelled = true; clearTimeout(timer); };
+  }, [canAnalyze, getTopLines, fen]);
+  const activeAnalysis = canAnalyze && analysis?.fen === fen ? analysis : null;
+  const bestMove = activeAnalysis?.lines[0]?.pv[0];
+
+  const problemText = (p: PositionProblem) => {
+    if (p.key === 'gameOver') return t('freePlay.gameOver');
+    const detail = p.detail === 'opponentInCheck' ? t('freePlay.opponentInCheck') : p.detail ?? '';
+    return `${t('freePlay.invalidPosition')} ${detail}`.trim();
+  };
+
+  // Plays the engine's move on the board (legally) and hands the turn to the other side
+  const playBestMove = () => {
+    if (!bestMove) return;
+    const game = new Chess(fen);
+    game.move({ from: bestMove.slice(0, 2), to: bestMove.slice(2, 4), promotion: bestMove[4] });
+    setPosition(fenStringToPositionObject(game.fen().split(' ')[0], 8, 8));
+    setSideToMove(game.turn());
+    setError(null);
+  };
 
   const resetPosition = () => {
     setPosition(fenStringToPositionObject(START_FEN, 8, 8));
@@ -155,30 +214,10 @@ export function FreePlayBoard({
   };
 
   const playFromPosition = () => {
-    const validation = validateFen(fen);
-    if (!validation.ok) {
-      setError(`${t('freePlay.invalidPosition')} ${validation.error ?? ''}`.trim());
+    if (problem) {
+      setError(problemText(problem));
       return;
     }
-
-    try {
-      const game = new Chess(fen);
-      const otherSide = sideToMove === 'w' ? 'b' : 'w';
-      const otherKing = game.findPiece({ type: 'k', color: otherSide })[0];
-      if (otherKing && game.isAttacked(otherKing, sideToMove)) {
-        setError(`${t('freePlay.invalidPosition')} ${t('freePlay.opponentInCheck')}`);
-        return;
-      }
-      if (game.isGameOver()) {
-        setError(t('freePlay.gameOver'));
-        return;
-      }
-    } catch (caught) {
-      const detail = caught instanceof Error ? caught.message : '';
-      setError(`${t('freePlay.invalidPosition')} ${detail}`.trim());
-      return;
-    }
-
     setError(null);
     onPlayFromPosition(fen);
   };
@@ -192,6 +231,9 @@ export function FreePlayBoard({
         onPieceDrop: handlePieceDrop,
         allowDragOffBoard: true,
         allowDrawingArrows: false,
+        arrows: bestMove
+          ? [{ startSquare: bestMove.slice(0, 2), endSquare: bestMove.slice(2, 4), color: HINT_ARROW_COLOR }]
+          : [],
         showAnimations: false,
         boardStyle: { borderRadius: '8px' },
         darkSquareStyle: { backgroundColor: '#779556' },
@@ -289,6 +331,28 @@ export function FreePlayBoard({
               </button>
             </div>
           </div>
+
+          <div className={styles.toolbar}>
+            <button
+              className="btn-secondary"
+              type="button"
+              aria-pressed={showAnalysis}
+              onClick={() => setShowAnalysis((current) => !current)}
+            >
+              <Lightbulb size={18} aria-hidden="true" />
+              {t(showAnalysis ? 'freePlay.hideAnalysis' : 'freePlay.showAnalysis')}
+            </button>
+            {showAnalysis && (
+              <button className="btn-secondary" type="button" onClick={playBestMove} disabled={!bestMove}>
+                <Play size={18} aria-hidden="true" />
+                {t('freePlay.playBestMove')}
+              </button>
+            )}
+          </div>
+
+          {showAnalysis && (problem
+            ? <p className={styles.error}>{t('freePlay.cannotAnalyze')} {problemText(problem)}</p>
+            : <EngineInsights fen={fen} lines={activeAnalysis?.lines ?? null} />)}
 
           {error && <p className={styles.error} role="alert">{error}</p>}
 
