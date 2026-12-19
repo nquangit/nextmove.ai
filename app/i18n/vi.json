@@ -151,7 +151,8 @@
       "model": "Model không tồn tại hoặc không được nhà cung cấp hỗ trợ.",
       "network": "Không thể kết nối tới nhà cung cấp. Kiểm tra mạng và Base URL.",
       "unknown": "Đã xảy ra lỗi không xác định khi gọi AI."
-    }
+    },
+    "autoPrompt": "Nhận xét nước đi vừa rồi của tôi và gợi ý nước tốt nhất bây giờ."
   },
   "freePlay": {
     "title": "Bàn cờ tự do",
@@ -173,5 +174,29 @@
     "invalidPosition": "Không thể chơi từ thế cờ này.",
     "opponentInCheck": "Vua của bên không đi đang bị chiếu.",
     "gameOver": "Thế cờ đã kết thúc hoặc không còn nước đi hợp lệ."
+  },
+  "settings": {
+    "title": "Cài đặt",
+    "moveAnalysis": "Phân tích nước đi",
+    "enableRatings": "Chấm điểm nước đi",
+    "autoAnalyze": "Tự động phân tích mỗi nước",
+    "showBestMove": "Gợi ý nước tốt nhất (Stockfish)",
+    "autoCoach": "Tự động hỏi AI huấn luyện sau mỗi nước",
+    "autoCoachHint": "Chỉ ở chế độ AI Huấn luyện; mỗi nước tốn một lượt gọi API.",
+    "depth": "Độ sâu phân tích",
+    "fast": "Nhanh",
+    "deep": "Sâu",
+    "ratingsLegend": "Ký hiệu đánh giá"
+  },
+  "insights": {
+    "title": "Phân tích",
+    "bestMove": "Nước tốt nhất",
+    "evaluation": "Đánh giá",
+    "topLines": "Các biến chính",
+    "yourLastMove": "Nước vừa rồi của bạn",
+    "betterWas": "Tốt hơn",
+    "thinking": "Đang tính...",
+    "mateIn": "Chiếu hết sau {n}",
+    "matedIn": "Bị chiếu hết sau {n}"
   }
 }

@@ -20,12 +20,16 @@ export interface AnalysisSettings {
   enabled: boolean;
   autoAnalyze: boolean;
   analysisDepth: number;
+  showBestMove: boolean; // engine hint (arrow + top lines) on the human's turn
+  autoCoach: boolean;    // ask the LLM coach automatically after each human move
 }
 
 export const DEFAULT_ANALYSIS_SETTINGS: AnalysisSettings = {
   enabled: true,
   autoAnalyze: true,
   analysisDepth: 12,
+  showBestMove: true,
+  autoCoach: false,
 };
 
 type GetEvaluation = (fen: string, depth?: number) => Promise<EvaluationResult | null>;
