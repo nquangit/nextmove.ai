@@ -16,7 +16,8 @@
     "loading": "Đang tải..."
   },
   "navbar": {
-    "title": "NextMove.AI"
+    "title": "NextMove.AI",
+    "learn": "Học"
   },
   "dashboard": {
     "title": "NextMove.AI",
@@ -202,5 +203,54 @@
     "thinking": "Đang tính...",
     "mateIn": "Chiếu hết sau {n}",
     "matedIn": "Bị chiếu hết sau {n}"
+  },
+  "learn": {
+    "title": "Học cờ vua",
+    "subtitle": "Kiến thức nền, khai cuộc, bẫy, chiến thuật, trung cuộc và tàn cuộc — kèm bàn cờ minh họa và chế độ luyện tập.",
+    "search": "Tìm bài học, khai cuộc, mã ECO…",
+    "noResults": "Không tìm thấy bài học phù hợp.",
+    "lessonsCount": "{n} bài",
+    "categories": {
+      "basics": "Kiến thức nền",
+      "tactics": "Chiến thuật",
+      "openings": "Khai cuộc",
+      "traps": "Bẫy khai cuộc",
+      "middlegame": "Trung cuộc",
+      "endgame": "Tàn cuộc"
+    },
+    "levels": {
+      "1": "Nhập môn",
+      "2": "Trung cấp",
+      "3": "Nâng cao"
+    },
+    "playAs": {
+      "w": "Cầm Trắng",
+      "b": "Cầm Đen"
+    },
+    "backToList": "Danh sách bài",
+    "notFound": "Không tìm thấy bài học.",
+    "lines": "Biến",
+    "keyIdeas": "Ý chính",
+    "moves": "Nước đi",
+    "explanation": "Giải thích",
+    "startHint": "Bấm ▶ (hoặc phím →) để xem từng nước.",
+    "noNote": "Không có ghi chú cho nước này.",
+    "viewMode": "Xem",
+    "practiceMode": "Luyện tập",
+    "practiceIntro": "Bạn cầm {side}. Hãy tự đi các nước của bên mình, đối phương sẽ tự trả lời.",
+    "yourTurn": "Đến lượt bạn — đi nước tiếp theo.",
+    "correct": "Chính xác!",
+    "wrong": "Chưa đúng, thử lại.",
+    "hint": "Gợi ý",
+    "restart": "Làm lại",
+    "done": "Hoàn thành biến này!",
+    "first": "Về đầu",
+    "prev": "Lùi",
+    "next": "Tiến",
+    "last": "Về cuối",
+    "flip": "Lật bàn",
+    "playFromHere": "Đấu với máy từ thế này",
+    "white": "Trắng",
+    "black": "Đen"
   }
 }

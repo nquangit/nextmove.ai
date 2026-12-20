@@ -9,6 +9,7 @@ npm install
 npm run dev      # next dev on http://localhost:3000
 npm run build    # production build (also the de-facto type check)
 npm run lint     # eslint (flat config, eslint-config-next)
+node scripts/check-lessons.mjs     # replay every /learn lesson line with chess.js (legal moves, exact SAN incl. +/#)
 node scripts/setup-stockfish.js   # after upgrading the `stockfish` devDependency: copy its lite-single build into public/ (replaces old builds)
 ```
 
@@ -18,7 +19,9 @@ There is no test suite and no test runner configured.
 
 NextMove.ai is a **fully client-side** Next.js 16 / React 19 chess app. There are no API routes, no server actions and no backend: every page/component is `'use client'`, the chess engine runs in a Web Worker in the browser, and the AI coach calls an OpenAI-compatible LLM provider directly from the browser with the user's own API key (all supported providers allow CORS, so no proxy).
 
-Routes: `app/page.tsx` (landing/dashboard), `app/play/page.tsx` (game), `app/about/page.tsx`. The landing page passes the chosen `GameConfig` to `/play` via `sessionStorage['gameConfig']`; `/play?mode=quick` starts a default AI game.
+Routes: `app/page.tsx` (landing/dashboard), `app/play/page.tsx` (game), `app/about/page.tsx`, `app/learn/page.tsx` (lesson catalog) + `app/learn/[id]/page.tsx` (`LessonViewer`: step through lines, practice mode, "play the engine from here").
+
+Lessons are static data in `app/learn/lessons/*.ts` (one file per category, Vietnamese), lines written as PGN-like strings with `{comments}` (`lessons/pgn.ts`). English text lives in `lessons/en/*.ts` keyed by lesson id (same lines, same moves, only names/comments translated) and is applied by `localize()`. After editing either run `node scripts/check-lessons.mjs` — it fails on illegal moves, missing translations or translated lines whose moves differ. The landing page passes the chosen `GameConfig` to `/play` via `sessionStorage['gameConfig']`; `/play?mode=quick` starts a default AI game.
 
 `app/components/ChessGame.tsx` is the orchestrator — it composes almost every hook and owns the game loop effects (AI auto-move, post-move analysis, timer switching) and builds the Stockfish context fed to the coach. Most behavioural changes land here. `/play` remounts it via a `key` for every new game.
 

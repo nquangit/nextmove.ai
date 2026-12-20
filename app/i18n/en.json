@@ -16,7 +16,8 @@
     "loading": "Loading..."
   },
   "navbar": {
-    "title": "NextMove.AI"
+    "title": "NextMove.AI",
+    "learn": "Learn"
   },
   "dashboard": {
     "title": "NextMove.AI",
@@ -202,5 +203,54 @@
     "thinking": "Thinking...",
     "mateIn": "Mate in {n}",
     "matedIn": "Mated in {n}"
+  },
+  "learn": {
+    "title": "Learn chess",
+    "subtitle": "Basics, openings, traps, tactics, middlegame and endgame — with an interactive board and practice mode.",
+    "search": "Search lessons, openings, ECO codes…",
+    "noResults": "No matching lessons.",
+    "lessonsCount": "{n} lessons",
+    "categories": {
+      "basics": "Basics",
+      "tactics": "Tactics",
+      "openings": "Openings",
+      "traps": "Opening traps",
+      "middlegame": "Middlegame",
+      "endgame": "Endgame"
+    },
+    "levels": {
+      "1": "Beginner",
+      "2": "Intermediate",
+      "3": "Advanced"
+    },
+    "playAs": {
+      "w": "As White",
+      "b": "As Black"
+    },
+    "backToList": "All lessons",
+    "notFound": "Lesson not found.",
+    "lines": "Lines",
+    "keyIdeas": "Key ideas",
+    "moves": "Moves",
+    "explanation": "Explanation",
+    "startHint": "Press ▶ (or →) to step through the moves.",
+    "noNote": "No comment for this move.",
+    "viewMode": "View",
+    "practiceMode": "Practice",
+    "practiceIntro": "You play {side}. Make your side's moves; the opponent replies automatically.",
+    "yourTurn": "Your turn — play the next move.",
+    "correct": "Correct!",
+    "wrong": "Not quite, try again.",
+    "hint": "Hint",
+    "restart": "Restart",
+    "done": "Line completed!",
+    "first": "Start",
+    "prev": "Back",
+    "next": "Forward",
+    "last": "End",
+    "flip": "Flip board",
+    "playFromHere": "Play the engine from here",
+    "white": "White",
+    "black": "Black"
   }
 }
