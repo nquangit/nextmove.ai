@@ -2,7 +2,7 @@
 
 import Link from 'next/link';
 import { usePathname } from 'next/navigation';
-import { Settings, Sun, Moon, Info, Gamepad2, Languages } from 'lucide-react';
+import { Settings, Sun, Moon, Info, Gamepad2, Languages, GraduationCap } from 'lucide-react';
 import { useState, useEffect } from 'react';
 import { ConfirmModal } from './ConfirmModal';
 import { useTranslation } from '../contexts/LanguageContext';
@@ -84,6 +84,10 @@ export function Navbar({
                 <span>{t('common.play')}</span>
               </button>
             )}
+            <Link href="/learn" className="nav-link" onClick={handleAboutClick}>
+              <GraduationCap size={18} />
+              <span>{t('navbar.learn')}</span>
+            </Link>
             <Link href="/about" className="nav-link" onClick={handleAboutClick}>
               <Info size={18} />
               <span>{t('common.about')}</span>
