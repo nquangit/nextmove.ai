@@ -32,3 +32,15 @@ export interface Lesson {
   arrows?: string[];
   lines: Line[];
 }
+
+/**
+ * English text of a lesson, keyed by lesson id in `lessons/en/<category>.ts`. `lines` keep the
+ * same order and the same moves as the Vietnamese lesson; only names and {comments} change.
+ */
+export interface LessonText {
+  title: string;
+  tag?: string;
+  intro: string;
+  ideas?: string[];
+  lines?: Line[];
+}

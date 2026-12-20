@@ -206,7 +206,7 @@
   },
   "learn": {
     "title": "Learn chess",
-    "subtitle": "Basics, openings, traps, tactics, middlegame and endgame — with an interactive board and practice mode. (Lesson content is in Vietnamese.)",
+    "subtitle": "Basics, openings, traps, tactics, middlegame and endgame — with an interactive board and practice mode.",
     "search": "Search lessons, openings, ECO codes…",
     "noResults": "No matching lessons.",
     "lessonsCount": "{n} lessons",

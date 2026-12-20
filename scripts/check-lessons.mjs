@@ -1,5 +1,6 @@
 // Replays every lesson line with chess.js: each move must be legal and written exactly as chess.js
-// writes it (so +/# marks are right). Run: node scripts/check-lessons.mjs
+// writes it (so +/# marks are right), and every English translation (lessons/en/*.ts) must exist and
+// keep the same lines with the same moves. Run: node scripts/check-lessons.mjs
 import { Chess } from 'chess.js';
 import { parseLine } from '../app/learn/lessons/pgn.ts';
 
@@ -11,7 +12,16 @@ const fail = (msg) => { errors++; console.error(msg); };
 
 for (const file of files) {
   const { lessons } = await import(`../app/learn/lessons/${file}.ts`);
+  const { en } = await import(`../app/learn/lessons/en/${file}.ts`);
+  for (const id of Object.keys(en)) if (!lessons.some((l) => l.id === id)) fail(`en/${file}.ts: unknown id ${id}`);
   for (const lesson of lessons) {
+    const text = en[lesson.id];
+    const sans = (pgn) => parseLine(pgn).moves.map((m) => m.san).join(' ');
+    if (!text) fail(`${lesson.id}: no English translation`);
+    else if ((text.lines?.length ?? 0) !== lesson.lines.length) fail(`${lesson.id}: English has ${text.lines?.length ?? 0} lines, expected ${lesson.lines.length}`);
+    else lesson.lines.forEach((line, i) => {
+      if (sans(text.lines[i].pgn) !== sans(line.pgn)) fail(`${lesson.id}: English line ${i + 1} moves differ from "${line.name}"`);
+    });
     total++;
     if (ids.has(lesson.id)) fail(`duplicate id ${lesson.id}`);
     ids.add(lesson.id);

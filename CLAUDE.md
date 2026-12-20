@@ -21,7 +21,7 @@ NextMove.ai is a **fully client-side** Next.js 16 / React 19 chess app. There ar
 
 Routes: `app/page.tsx` (landing/dashboard), `app/play/page.tsx` (game), `app/about/page.tsx`, `app/learn/page.tsx` (lesson catalog) + `app/learn/[id]/page.tsx` (`LessonViewer`: step through lines, practice mode, "play the engine from here").
 
-Lessons are static data in `app/learn/lessons/*.ts` (one file per category, Vietnamese content only), lines written as PGN-like strings with `{comments}` (`lessons/pgn.ts`). After editing them run `node scripts/check-lessons.mjs`. The landing page passes the chosen `GameConfig` to `/play` via `sessionStorage['gameConfig']`; `/play?mode=quick` starts a default AI game.
+Lessons are static data in `app/learn/lessons/*.ts` (one file per category, Vietnamese), lines written as PGN-like strings with `{comments}` (`lessons/pgn.ts`). English text lives in `lessons/en/*.ts` keyed by lesson id (same lines, same moves, only names/comments translated) and is applied by `localize()`. After editing either run `node scripts/check-lessons.mjs` — it fails on illegal moves, missing translations or translated lines whose moves differ. The landing page passes the chosen `GameConfig` to `/play` via `sessionStorage['gameConfig']`; `/play?mode=quick` starts a default AI game.
 
 `app/components/ChessGame.tsx` is the orchestrator — it composes almost every hook and owns the game loop effects (AI auto-move, post-move analysis, timer switching) and builds the Stockfish context fed to the coach. Most behavioural changes land here. `/play` remounts it via a `key` for every new game.
 

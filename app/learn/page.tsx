@@ -7,13 +7,13 @@ import { Search } from 'lucide-react';
 import { Navbar } from '../components/Navbar';
 import { Footer } from '../components/Footer';
 import { useTranslation } from '../contexts/LanguageContext';
-import { CATEGORIES, LESSONS, type Category } from './lessons';
+import { CATEGORIES, LESSONS, localize, type Category } from './lessons';
 import styles from './learn.module.css';
 
 const CATEGORY_KEY = 'learn-category';
 
 export default function LearnPage() {
-  const { t } = useTranslation();
+  const { t, language } = useTranslation();
   const router = useRouter();
   const [category, setCategory] = useState<Category>('basics');
   const [query, setQuery] = useState('');
@@ -31,12 +31,13 @@ export default function LearnPage() {
   };
 
   const q = query.trim().toLowerCase();
+  const lessons = useMemo(() => LESSONS.map((l) => localize(l, language)), [language]);
   const shown = useMemo(
     () =>
       q
-        ? LESSONS.filter((l) => `${l.title} ${l.tag ?? ''}`.toLowerCase().includes(q))
-        : LESSONS.filter((l) => l.category === category),
-    [q, category],
+        ? lessons.filter((l) => `${l.title} ${l.tag ?? ''}`.toLowerCase().includes(q))
+        : lessons.filter((l) => l.category === category),
+    [lessons, q, category],
   );
 
   return (
