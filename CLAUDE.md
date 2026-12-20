@@ -10,6 +10,7 @@ npm run dev      # next dev on http://localhost:3000
 npm run build    # production build (also the de-facto type check)
 npm run lint     # eslint (flat config, eslint-config-next)
 node scripts/check-lessons.mjs     # replay every /learn lesson line with chess.js (legal moves, exact SAN incl. +/#)
+node scripts/check-opponent-intent.mjs  # self-check for app/utils/opponentIntent.ts (threat/intent tags)
 node scripts/setup-stockfish.js   # after upgrading the `stockfish` devDependency: copy its lite-single build into public/ (replaces old builds)
 ```
 
@@ -31,7 +32,7 @@ Core hooks (`app/hooks/`):
 - `useMoveAnalysis` — rates each move from centipawn loss between two analyzer evaluations (before: mover to move; after: flipped). Results are keyed by **ply** (`analyses[ply]`); `MoveHistory` renders `gameState.moves` and looks ratings up by ply. Settings come from the `/play` Settings panel.
 - `useAIChat` — chat via `fetch` to `${baseUrl}/chat/completions` (OpenAI format) with tools `drawArrow`/`highlightSquare`/`clearAnnotations`, max 5 tool rounds, last 10 messages as history. Each question carries FEN, legal moves in SAN and `getEngineContext` (Stockfish top lines + last-move verdict). Tool args are untrusted: `isArrowLegal` drops arrows that are not legal for either side. Errors are typed `AIError` codes translated in `AIChatBox`.
 - Providers live in `app/utils/aiProviders.ts` (Groq default, Gemini, OpenRouter, Cerebras, Mistral, Custom e.g. Ollama); models are typed in or fetched via `GET /models`, never hardcoded in UI. `app/utils/aiConfig.ts` stores settings and one plain-text key per provider (`localStorage`, or `sessionStorage` when "remember" is off).
-- Engine hint (`AnalysisSettings.showBestMove`): on the human's turn `ChessGame` runs `getTopLines` and shows a blue best-move arrow plus `EngineInsights` (best move, top lines, verdict on the human's last move). `autoCoach` sends `aiAssistant.autoPrompt` to the LLM once per position in assistant mode. Coach arrows are cleared on every move and every new question.
+- Engine hint (`AnalysisSettings.showBestMove`): on the human's turn `ChessGame` runs `getTopLines` and shows a blue best-move arrow plus `EngineInsights` (best move, top lines, verdict on the human's last move). The same panel shows the opponent's threat (null-move search: `useOpponentThreat` runs the analyzer on the position with the other side to move; red arrow when it gains ≥1 pawn or mates) and what their last move does; `app/utils/opponentIntent.ts` turns moves into rule-based tags (check, capture, fork, pin, attack…), no LLM. `autoCoach` sends `aiAssistant.autoPrompt` to the LLM once per position in assistant mode. Coach arrows are cleared on every move and every new question.
 - `useStockfish` returns a **new object every render**: depend on its callbacks (`getTopLines`, `getBestMove`…), never on the object, in effect deps — otherwise effects re-run each render and flood the search queue.
 - `useBoardAnnotations`, `useChessTimer`, `useChessSound` — arrows/highlights for `react-chessboard`, clocks with increment, sound effects.
 

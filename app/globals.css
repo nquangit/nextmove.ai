@@ -2985,3 +2985,28 @@ body {
     font-size: 16px; /* below 16px iOS zooms the page on focus */
   }
 }
+
+/* Opponent's last-move intent and current threat (EngineInsights) */
+.insights-opponent-move .insights-move,
+.insights-threat-move {
+  font-weight: 600;
+}
+
+.insights-threat-move {
+  color: #f87171;
+}
+
+.insights-intent {
+  font-size: 0.8rem;
+  color: #999;
+}
+
+.insights-expected {
+  grid-column: 1 / -1;
+  font-size: 0.8rem;
+  color: #888;
+}
+
+.insights-reply {
+  color: #f87171;
+}
