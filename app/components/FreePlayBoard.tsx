@@ -14,6 +14,8 @@ import { Bot, Clipboard, Eraser, FlipHorizontal2, RotateCcw, Upload, Lightbulb, 
 import { useTranslation } from '../contexts/LanguageContext';
 import { useStockfish, type EngineLine } from '../hooks/useStockfish';
 import { EngineInsights } from './EngineInsights';
+import { useOpponentThreat } from '../hooks/useOpponentThreat';
+import { describeThreat } from '../utils/opponentIntent';
 import styles from './FreePlayBoard.module.css';
 
 type Side = 'w' | 'b';
@@ -23,6 +25,7 @@ const START_FEN = 'rnbqkbnr/pppppppp/8/8/8/8/PPPPPPPP/RNBQKBNR w KQkq - 0 1';
 const PIECES = ['P', 'N', 'B', 'R', 'Q', 'K'] as const;
 const ANALYSIS_DEPTH = 16;
 const HINT_ARROW_COLOR = 'rgba(37, 99, 235, 0.8)';
+const THREAT_ARROW_COLOR = 'rgba(220, 38, 38, 0.75)'; // the other side's threat: red
 
 type PositionProblem = { key: 'invalidPosition' | 'gameOver'; detail?: string };
 
@@ -154,6 +157,12 @@ export function FreePlayBoard({
   }, [canAnalyze, getTopLines, fen]);
   const activeAnalysis = canAnalyze && analysis?.fen === fen ? analysis : null;
   const bestMove = activeAnalysis?.lines[0]?.pv[0];
+  // Searched only once this position's analysis is in: that keeps the drag debounce
+  const threatLine = useOpponentThreat(getTopLines, fen, !!activeAnalysis);
+  const threat = useMemo(
+    () => (activeAnalysis && threatLine ? describeThreat(fen, activeAnalysis.lines[0], threatLine) : null),
+    [activeAnalysis, threatLine, fen],
+  );
 
   const problemText = (p: PositionProblem) => {
     if (p.key === 'gameOver') return t('freePlay.gameOver');
@@ -231,9 +240,12 @@ export function FreePlayBoard({
         onPieceDrop: handlePieceDrop,
         allowDragOffBoard: true,
         allowDrawingArrows: false,
-        arrows: bestMove
-          ? [{ startSquare: bestMove.slice(0, 2), endSquare: bestMove.slice(2, 4), color: HINT_ARROW_COLOR }]
-          : [],
+        arrows: [
+          ...(bestMove ? [{ startSquare: bestMove.slice(0, 2), endSquare: bestMove.slice(2, 4), color: HINT_ARROW_COLOR }] : []),
+          ...(threat?.significant
+            ? [{ startSquare: threat.uci.slice(0, 2), endSquare: threat.uci.slice(2, 4), color: THREAT_ARROW_COLOR }]
+            : []),
+        ],
         showAnimations: false,
         boardStyle: { borderRadius: '8px' },
         darkSquareStyle: { backgroundColor: '#779556' },
@@ -352,7 +364,11 @@ export function FreePlayBoard({
 
           {showAnalysis && (problem
             ? <p className={styles.error}>{t('freePlay.cannotAnalyze')} {problemText(problem)}</p>
-            : <EngineInsights fen={fen} lines={activeAnalysis?.lines ?? null} />)}
+            : <EngineInsights
+                fen={fen}
+                lines={activeAnalysis?.lines ?? null}
+                threat={{ inCheck: new Chess(fen).inCheck(), info: threat }}
+              />)}
 
           {error && <p className={styles.error} role="alert">{error}</p>}
 

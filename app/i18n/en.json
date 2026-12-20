@@ -202,7 +202,33 @@
     "betterWas": "Better",
     "thinking": "Thinking...",
     "mateIn": "Mate in {n}",
-    "matedIn": "Mated in {n}"
+    "matedIn": "Mated in {n}",
+    "opponentLastMove": "Opponent's last move",
+    "threat": "Opponent threatens",
+    "threatInCheck": "You are in check — deal with it first",
+    "threatNone": "No direct threat",
+    "threatIdea": "idea",
+    "expectedReply": "Expected reply",
+    "intent": {
+      "mate": "threatens mate in {n}",
+      "check": "check",
+      "capture": "takes the {piece} on {square}",
+      "promote": "promotes",
+      "castle": "castles, king to safety",
+      "fork": "fork on {targets}",
+      "pin": "pins the {piece} on {square} to the {behind}",
+      "attack": "attacks the {piece} on {square}",
+      "gain": "wins about {n} pawns",
+      "quiet": "quiet move, improving the position"
+    },
+    "pieces": {
+      "p": "pawn",
+      "n": "knight",
+      "b": "bishop",
+      "r": "rook",
+      "q": "queen",
+      "k": "king"
+    }
   },
   "learn": {
     "title": "Learn chess",

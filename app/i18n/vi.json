@@ -202,7 +202,33 @@
     "betterWas": "Tốt hơn",
     "thinking": "Đang tính...",
     "mateIn": "Chiếu hết sau {n}",
-    "matedIn": "Bị chiếu hết sau {n}"
+    "matedIn": "Bị chiếu hết sau {n}",
+    "opponentLastMove": "Nước vừa rồi của đối thủ",
+    "threat": "Đối thủ đang dọa",
+    "threatInCheck": "Bạn đang bị chiếu — phải xử lý trước",
+    "threatNone": "Chưa có đe dọa trực tiếp",
+    "threatIdea": "ý đồ",
+    "expectedReply": "Đối thủ dự kiến đáp",
+    "intent": {
+      "mate": "dọa chiếu hết sau {n}",
+      "check": "chiếu",
+      "capture": "ăn {piece} {square}",
+      "promote": "phong cấp",
+      "castle": "nhập thành, đưa vua về nơi an toàn",
+      "fork": "đòn đôi vào {targets}",
+      "pin": "ghim {piece} {square} vào {behind}",
+      "attack": "tấn công {piece} {square}",
+      "gain": "lợi khoảng {n} tốt",
+      "quiet": "nước yên tĩnh, cải thiện thế cờ"
+    },
+    "pieces": {
+      "p": "tốt",
+      "n": "mã",
+      "b": "tượng",
+      "r": "xe",
+      "q": "hậu",
+      "k": "vua"
+    }
   },
   "learn": {
     "title": "Học cờ vua",

@@ -22,6 +22,8 @@ import { GameOverOverlay } from './GameOverOverlay';
 import { AIChatBox } from './AIChatBox';
 import { APIKeyModal } from './APIKeyModal';
 import { EngineInsights } from './EngineInsights';
+import { useOpponentThreat } from '../hooks/useOpponentThreat';
+import { describeMove, describeThreat } from '../utils/opponentIntent';
 
 interface ChessGameProps {
   config: GameConfig;
@@ -38,6 +40,7 @@ interface PromotionState {
 const COACH_LINES = 3;
 const COACH_DEPTH = 18; // ~1.2s for 3 lines with Stockfish 19 lite
 const HINT_ARROW_COLOR = 'rgba(37, 99, 235, 0.8)'; // engine hint: blue, distinct from the coach's arrows
+const THREAT_ARROW_COLOR = 'rgba(220, 38, 38, 0.75)'; // opponent's threat: red
 
 // English on purpose: this text goes to the LLM, not the UI
 function formatLineScore(line: EngineLine): string {
@@ -306,6 +309,20 @@ export function ChessGame({ config, analysisSettings, onBackToMenu, onNewGame }:
   const activeHint = showHint && hint?.fen === fen ? hint : null;
   const hintMove = activeHint?.lines[0]?.pv[0];
 
+  // What the opponent would play if it were their turn again, and what their last move does
+  const threatLine = useOpponentThreat(getTopLines, fen, showHint, analysisSettings.analysisDepth);
+  const threatInCheck = status === 'check';
+  const threat = useMemo(
+    () => (activeHint && threatLine ? describeThreat(fen, activeHint.lines[0], threatLine) : null),
+    [activeHint, threatLine, fen],
+  );
+  const threatMove = threat?.significant ? threat.uci : undefined;
+  const opponentLast = showHint ? moves[moves.length - 1] : undefined;
+  const opponentMove = useMemo(
+    () => (opponentLast ? describeMove(opponentLast.before, opponentLast.from + opponentLast.to + (opponentLast.promotion ?? '')) : null),
+    [opponentLast],
+  );
+
   // The human's most recent move, for the insights panel
   const lastHumanPly = (() => {
     for (let ply = moves.length - 1; ply >= 0; ply--) {
@@ -493,6 +510,8 @@ export function ChessGame({ config, analysisSettings, onBackToMenu, onNewGame }:
           <EngineInsights
             fen={fen}
             lines={activeHint?.lines ?? null}
+            opponentMove={opponentMove}
+            threat={{ inCheck: threatInCheck, info: threat }}
             lastMove={lastHumanPly >= 0 ? {
               san: moves[lastHumanPly].san,
               before: moves[lastHumanPly].before,
@@ -540,6 +559,9 @@ export function ChessGame({ config, analysisSettings, onBackToMenu, onNewGame }:
                 // Skip the hint when the coach already drew the same move
                 ...(hintMove && !arrows.some(a => a.from === hintMove.slice(0, 2) && a.to === hintMove.slice(2, 4))
                   ? [{ startSquare: hintMove.slice(0, 2), endSquare: hintMove.slice(2, 4), color: HINT_ARROW_COLOR }]
+                  : []),
+                ...(threatMove
+                  ? [{ startSquare: threatMove.slice(0, 2), endSquare: threatMove.slice(2, 4), color: THREAT_ARROW_COLOR }]
                   : []),
               ],
               allowDragging: canInteract,
